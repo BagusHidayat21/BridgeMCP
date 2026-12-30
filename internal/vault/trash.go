@@ -169,8 +169,8 @@ func MoveToTrash(safePath string, roots []string, defaultRoot, reason string) (T
 	}
 
 	trimmedReason := strings.TrimSpace(reason)
-	if len(trimmedReason) > 200 {
-		trimmedReason = trimmedReason[:200]
+	if runes := []rune(trimmedReason); len(runes) > 200 {
+		trimmedReason = string(runes[:200])
 	}
 
 	record := TrashRecord{
@@ -186,9 +186,13 @@ func MoveToTrash(safePath string, roots []string, defaultRoot, reason string) (T
 
 	metaBytes, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
+		_ = moveEntry(storedPath, safePath)
+		_ = os.RemoveAll(entryDir)
 		return TrashRecord{}, err
 	}
 	if err := os.WriteFile(filepath.Join(entryDir, "meta.json"), metaBytes, 0o600); err != nil {
+		_ = moveEntry(storedPath, safePath)
+		_ = os.RemoveAll(entryDir)
 		return TrashRecord{}, err
 	}
 
@@ -256,7 +260,17 @@ func RestoreFromTrash(
 		return "", err
 	}
 
+	if record.ItemName == "" ||
+		record.ItemName == "." ||
+		record.ItemName == ".." ||
+		strings.ContainsAny(record.ItemName, `/\`) ||
+		filepath.Base(record.ItemName) != record.ItemName {
+		return "", fmt.Errorf("invalid item name in trash metadata: %s", cleanID)
+	}
 	storedItem := filepath.Join(entryDir, record.ItemName)
+	if !isWithinDir(storedItem, entryDir) {
+		return "", fmt.Errorf("invalid stored path in trash entry: %s", cleanID)
+	}
 	if _, err := os.Lstat(storedItem); err != nil {
 		return "", fmt.Errorf("stored item missing in trash entry: %s", cleanID)
 	}

@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	BackupsDirName  = ".mcp-backups"
-	maxPreviewChars = 16000
+	BackupsDirName            = ".mcp-backups"
+	maxPreviewChars           = 16000
+	maxBackupPreviewReadBytes = 10 * 1024 * 1024 // 10 MiB
 )
 
 var legacyPrefixRE = regexp.MustCompile(`^\d+_(?:[a-f0-9]{6}_)?`)
@@ -132,9 +133,11 @@ func CreateBackupSnapshot(safePath string, previousContent []byte, defaultRoot, 
 	}
 	metaBytes, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
+		_ = os.Remove(backupPath)
 		return BackupRecord{}, "", err
 	}
 	if err := os.WriteFile(metaPath, metaBytes, 0o600); err != nil {
+		_ = os.Remove(backupPath)
 		return BackupRecord{}, "", err
 	}
 
@@ -210,6 +213,13 @@ func PreviewBackup(
 	backupPath := filepath.Join(BackupsRoot(defaultRoot), cleanID)
 	metaPath := backupPath + ".meta.json"
 
+	backupInfo, err := os.Stat(backupPath)
+	if err != nil {
+		return BackupPreview{}, fmt.Errorf("backup not found: %s", cleanID)
+	}
+	if backupInfo.Size() > maxBackupPreviewReadBytes {
+		return BackupPreview{}, fmt.Errorf("backup too large to preview (%d bytes)", backupInfo.Size())
+	}
 	rawBackup, err := os.ReadFile(backupPath)
 	if err != nil {
 		return BackupPreview{}, fmt.Errorf("backup not found: %s", cleanID)
@@ -242,10 +252,17 @@ func PreviewBackup(
 	currentExists := false
 	if record.OriginalPath != "" && resolveSafe != nil {
 		if safeTarget, err := resolveSafe(record.OriginalPath); err == nil {
-			if rawCurr, err := os.ReadFile(safeTarget); err == nil {
-				s := string(rawCurr)
-				currentPtr = &s
+			if currInfo, err := os.Stat(safeTarget); err == nil && !currInfo.IsDir() {
 				currentExists = true
+				if currInfo.Size() <= maxBackupPreviewReadBytes {
+					if rawCurr, err := os.ReadFile(safeTarget); err == nil {
+						s := string(rawCurr)
+						currentPtr = &s
+					}
+				} else {
+					s := fmt.Sprintf("(current file too large to preview: %d bytes)", currInfo.Size())
+					currentPtr = &s
+				}
 			}
 		}
 	}

@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,17 +18,33 @@ import (
 const maxReadFileBytes int64 = 10 * 1024 * 1024 // 10 MiB
 
 func readFileBounded(path string, maxBytes int64) ([]byte, error) {
-	info, err := os.Stat(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
 	if info.IsDir() {
 		return nil, fmt.Errorf("path is a directory: %s", path)
 	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("unsupported non-regular file: %s", path)
+	}
 	if info.Size() > maxBytes {
 		return nil, fmt.Errorf("file too large (%d bytes; max %d bytes)", info.Size(), maxBytes)
 	}
-	return os.ReadFile(path)
+	raw, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > maxBytes {
+		return nil, fmt.Errorf("file too large (max %d bytes)", maxBytes)
+	}
+	return raw, nil
 }
 
 func walkFiles(dir string, maxDepth, limit int) []string {
@@ -48,7 +65,7 @@ func walkFiles(dir string, maxDepth, limit int) []string {
 			out = append(out, filepath.ToSlash(rel)+"/")
 			return nil
 		}
-		if security.IsDeniedSensitivePath(p) {
+		if d.Type()&fs.ModeSymlink != 0 || security.IsDeniedSensitivePath(p) {
 			return nil
 		}
 		if depth <= maxDepth {
@@ -137,11 +154,12 @@ func (t *ReadFileTool) Execute(_ context.Context, snap config.Snapshot, args map
 	if maxLines < 1 || maxLines > 500 {
 		maxLines = 200
 	}
-	end := start - 1 + maxLines
-	if end > len(lines) {
-		end = len(lines)
-	}
 	var sb strings.Builder
+	if start > len(lines) {
+		fmt.Fprintf(&sb, "sha256: %s\nlines: (past EOF; total %d lines)\n---\n", vault.SHA256Hex(raw), len(lines))
+		return security.RedactSecrets(sb.String()), false
+	}
+	end := min(start-1+maxLines, len(lines))
 	fmt.Fprintf(&sb, "sha256: %s\nlines: %d-%d of %d\n---\n", vault.SHA256Hex(raw), start, end, len(lines))
 	for i := start - 1; i < end; i++ {
 		fmt.Fprintf(&sb, "%d: %s\n", i+1, lines[i])

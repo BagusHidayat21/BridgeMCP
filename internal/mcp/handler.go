@@ -179,27 +179,42 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, snap.MaxBodyBytes))
+	body, err := io.ReadAll(http.MaxBytesReader(rec, r.Body, snap.MaxBodyBytes))
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			writeRPCError(w, http.StatusRequestEntityTooLarge, nil, -32000, "Payload Too Large")
-			return
+			writeRPCError(rec, http.StatusRequestEntityTooLarge, nil, -32000, "Payload Too Large")
+		} else {
+			writeRPCError(rec, http.StatusBadRequest, nil, -32700, "Failed to read request body")
 		}
-		writeRPCError(w, http.StatusBadRequest, nil, -32700, "Failed to read request body")
+		h.audit.Record("mcp_error",
+			audit.WithMethod(r.Method),
+			audit.WithStatus(rec.Status()),
+			audit.WithDurationMs(time.Since(started).Milliseconds()),
+			audit.WithDetail(err.Error()),
+		)
 		return
 	}
 
 	var req RPCRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		writeRPCError(w, http.StatusBadRequest, nil, -32700, "Parse error: Invalid JSON")
+		writeRPCError(rec, http.StatusBadRequest, nil, -32700, "Parse error: Invalid JSON")
+		h.audit.Record("mcp_error",
+			audit.WithMethod(r.Method),
+			audit.WithStatus(rec.Status()),
+			audit.WithDurationMs(time.Since(started).Milliseconds()),
+			audit.WithDetail("invalid JSON"),
+		)
 		return
 	}
+
+	auditEvent := "mcp_request"
+	auditDetail := ""
 
 	switch req.Method {
 	case "initialize":
 		origin := security.ResolveRequestOrigin(r, boundPort)
-		writeJSON(w, http.StatusOK, RPCResponse{
+		writeJSON(rec, http.StatusOK, RPCResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Result: map[string]any{
@@ -225,11 +240,11 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 			},
 		})
 	case "notifications/initialized":
-		w.WriteHeader(http.StatusAccepted)
+		rec.WriteHeader(http.StatusAccepted)
 	case "ping":
-		writeJSON(w, http.StatusOK, RPCResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
+		writeJSON(rec, http.StatusOK, RPCResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
 	case "tools/list":
-		writeJSON(w, http.StatusOK, RPCResponse{
+		writeJSON(rec, http.StatusOK, RPCResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Result:  map[string]any{"tools": h.registry.ListEnabled(snap)},
@@ -240,11 +255,19 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 			Arguments map[string]any `json:"arguments"`
 		}
 		if err := json.Unmarshal(req.Params, &params); err != nil {
-			writeRPCError(w, http.StatusOK, req.ID, -32602, "Invalid tool call params")
+			writeRPCError(rec, http.StatusOK, req.ID, -32602, "Invalid tool call params")
+			h.audit.Record("mcp_error",
+				audit.WithMethod(r.Method),
+				audit.WithRPCMethod(req.Method),
+				audit.WithStatus(rec.Status()),
+				audit.WithDurationMs(time.Since(started).Milliseconds()),
+				audit.WithDetail("invalid tool params"),
+			)
 			return
 		}
+		auditDetail = params.Name
 		text, isErr := h.registry.Call(r.Context(), snap, params.Name, params.Arguments)
-		writeJSON(w, http.StatusOK, RPCResponse{
+		writeJSON(rec, http.StatusOK, RPCResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Result: map[string]any{
@@ -253,13 +276,19 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 			},
 		})
 	default:
-		writeRPCError(w, http.StatusOK, req.ID, -32601, "Method not found: "+req.Method)
+		auditEvent = "mcp_error"
+		auditDetail = "method not found"
+		writeRPCError(rec, http.StatusOK, req.ID, -32601, "Method not found: "+req.Method)
 	}
 
-	h.audit.Record("mcp_request",
+	opts := []audit.Option{
 		audit.WithMethod(r.Method),
 		audit.WithRPCMethod(req.Method),
-		audit.WithStatus(http.StatusOK),
+		audit.WithStatus(rec.Status()),
 		audit.WithDurationMs(time.Since(started).Milliseconds()),
-	)
+	}
+	if auditDetail != "" {
+		opts = append(opts, audit.WithDetail(auditDetail))
+	}
+	h.audit.Record(auditEvent, opts...)
 }
