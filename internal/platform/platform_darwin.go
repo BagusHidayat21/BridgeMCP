@@ -5,10 +5,10 @@ package platform
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 func hasDesktopSessionOS() bool {
@@ -19,16 +19,30 @@ func hasDesktopSessionOS() bool {
 }
 
 func notifyOS(title, body string) {
-	script := fmt.Sprintf(`display notification %q with title %q`, body, title)
-	_ = exec.Command("osascript", "-e", script).Run()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "osascript",
+		"-e", "on run argv",
+		"-e", "display notification (item 1 of argv) with title (item 2 of argv)",
+		"-e", "end run",
+		"--", body, title,
+	)
+	cmd.WaitDelay = 2 * time.Second
+	_ = cmd.Run()
 }
 
 func confirmDialogOS(ctx context.Context, title, detail string) (bool, bool) {
 	if !hasDesktopSessionOS() {
 		return false, false
 	}
-	script := fmt.Sprintf(`button returned of (display dialog %q with title %q buttons {"Deny", "Approve"} default button "Approve")`, detail, title)
-	out, err := exec.CommandContext(ctx, "osascript", "-e", script).Output()
+	cmd := exec.CommandContext(ctx, "osascript",
+		"-e", "on run argv",
+		"-e", `button returned of (display dialog (item 1 of argv) with title (item 2 of argv) buttons {"Deny", "Approve"} default button "Approve")`,
+		"-e", "end run",
+		"--", detail, title,
+	)
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.Output()
 	return err == nil && strings.TrimSpace(string(out)) == "Approve", true
 }
 
@@ -37,7 +51,9 @@ func folderPickerAvailableOS() bool {
 }
 
 func pickFolderOS(ctx context.Context, _ string) (string, error) {
-	out, err := exec.CommandContext(ctx, "osascript", "-e", `POSIX path of (choose folder with prompt "Select Workspace Folder for BridgeMCP")`).Output()
+	cmd := exec.CommandContext(ctx, "osascript", "-e", `POSIX path of (choose folder with prompt "Select Workspace Folder for BridgeMCP")`)
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.Output()
 	if err != nil {
 		return "", nil
 	}
@@ -45,11 +61,19 @@ func pickFolderOS(ctx context.Context, _ string) (string, error) {
 }
 
 func copyClipboardOS(text string) error {
-	cmd := exec.Command("pbcopy")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "pbcopy")
 	cmd.Stdin = bytes.NewBufferString(text)
+	cmd.WaitDelay = 2 * time.Second
 	return cmd.Run()
 }
 
 func openBrowserOS(url string) error {
-	return exec.Command("open", url).Start()
+	cmd := exec.Command("open", url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
 }

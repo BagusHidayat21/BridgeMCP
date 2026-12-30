@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func hasDesktopSessionOS() bool {
@@ -29,9 +30,15 @@ func hasDesktopSessionOS() bool {
 }
 
 func notifyOS(title, body string) {
-	if bin, err := exec.LookPath("notify-send"); err == nil {
-		_ = exec.Command(bin, "-a", "BridgeMCP", title, body).Run()
+	bin, err := exec.LookPath("notify-send")
+	if err != nil {
+		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-a", "BridgeMCP", title, body)
+	cmd.WaitDelay = 2 * time.Second
+	_ = cmd.Run()
 }
 
 func confirmDialogOS(ctx context.Context, title, detail string) (bool, bool) {
@@ -47,10 +54,12 @@ func confirmDialogOS(ctx context.Context, title, detail string) (bool, bool) {
 			"--cancel-label=Deny",
 			"--width=480",
 		)
+		cmd.WaitDelay = 2 * time.Second
 		return cmd.Run() == nil, true
 	}
 	if bin, err := exec.LookPath("kdialog"); err == nil {
 		cmd := exec.CommandContext(ctx, bin, "--title", title, "--yesno", detail)
+		cmd.WaitDelay = 2 * time.Second
 		return cmd.Run() == nil, true
 	}
 	return false, false
@@ -81,7 +90,9 @@ func pickFolderOS(ctx context.Context, initialDir string) (string, error) {
 			}
 			args = append(args, "--filename="+initialDir)
 		}
-		out, err := exec.CommandContext(ctx, bin, args...).Output()
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.WaitDelay = 2 * time.Second
+		out, err := cmd.Output()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -96,7 +107,9 @@ func pickFolderOS(ctx context.Context, initialDir string) (string, error) {
 		if startDir == "" {
 			startDir = os.Getenv("HOME")
 		}
-		out, err := exec.CommandContext(ctx, bin, "--getexistingdirectory", startDir, "--title", "BridgeMCP: Select Workspace Folder").Output()
+		cmd := exec.CommandContext(ctx, bin, "--getexistingdirectory", startDir, "--title", "BridgeMCP: Select Workspace Folder")
+		cmd.WaitDelay = 2 * time.Second
+		out, err := cmd.Output()
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
@@ -110,20 +123,28 @@ func pickFolderOS(ctx context.Context, initialDir string) (string, error) {
 }
 
 func copyClipboardOS(text string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	var cmd *exec.Cmd
 	if bin, err := exec.LookPath("wl-copy"); err == nil {
-		cmd = exec.Command(bin)
+		cmd = exec.CommandContext(ctx, bin)
 	} else if bin, err := exec.LookPath("xclip"); err == nil {
-		cmd = exec.Command(bin, "-selection", "clipboard")
+		cmd = exec.CommandContext(ctx, bin, "-selection", "clipboard")
 	} else if bin, err := exec.LookPath("xsel"); err == nil {
-		cmd = exec.Command(bin, "--clipboard", "--input")
+		cmd = exec.CommandContext(ctx, bin, "--clipboard", "--input")
 	} else {
 		return fmt.Errorf("no clipboard tool found (install wl-copy or xclip)")
 	}
 	cmd.Stdin = bytes.NewBufferString(text)
+	cmd.WaitDelay = 2 * time.Second
 	return cmd.Run()
 }
 
 func openBrowserOS(url string) error {
-	return exec.Command("xdg-open", url).Start()
+	cmd := exec.Command("xdg-open", url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
 }

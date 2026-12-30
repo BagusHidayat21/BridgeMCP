@@ -5,10 +5,10 @@ package platform
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 func hasDesktopSessionOS() bool {
@@ -16,28 +16,30 @@ func hasDesktopSessionOS() bool {
 }
 
 func notifyOS(title, body string) {
-	ps := fmt.Sprintf(
-		`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; `+
-			`$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); `+
-			`$t.GetElementsByTagName("text")[0].AppendChild($t.CreateTextNode(%q)) > $null; `+
-			`$t.GetElementsByTagName("text")[1].AppendChild($t.CreateTextNode(%q)) > $null; `+
-			`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("BridgeMCP").Show($t)`,
-		title, body,
-	)
-	_ = exec.Command("powershell", "-NoProfile", "-Command", ps).Run()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	const ps = `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; ` +
+		`$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); ` +
+		`$t.GetElementsByTagName("text")[0].AppendChild($t.CreateTextNode($env:BMCP_TITLE)) > $null; ` +
+		`$t.GetElementsByTagName("text")[1].AppendChild($t.CreateTextNode($env:BMCP_BODY)) > $null; ` +
+		`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("BridgeMCP").Show($t)`
+	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command", ps)
+	cmd.Env = append(os.Environ(), "BMCP_TITLE="+title, "BMCP_BODY="+body)
+	cmd.WaitDelay = 2 * time.Second
+	_ = cmd.Run()
 }
 
 func confirmDialogOS(ctx context.Context, title, detail string) (bool, bool) {
 	if !hasDesktopSessionOS() {
 		return false, false
 	}
-	ps := fmt.Sprintf(
-		`Add-Type -AssemblyName PresentationFramework; `+
-			`$r=[System.Windows.MessageBox]::Show(%q,%q,'YesNo','Warning'); `+
-			`if($r -eq 'Yes'){exit 0}else{exit 1}`,
-		detail, title,
-	)
-	return exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command", ps).Run() == nil, true
+	const ps = `Add-Type -AssemblyName PresentationFramework; ` +
+		`$r=[System.Windows.MessageBox]::Show($env:BMCP_DETAIL,$env:BMCP_TITLE,'YesNo','Warning'); ` +
+		`if($r -eq 'Yes'){exit 0}else{exit 1}`
+	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command", ps)
+	cmd.Env = append(os.Environ(), "BMCP_TITLE="+title, "BMCP_DETAIL="+detail)
+	cmd.WaitDelay = 2 * time.Second
+	return cmd.Run() == nil, true
 }
 
 func folderPickerAvailableOS() bool {
@@ -45,14 +47,15 @@ func folderPickerAvailableOS() bool {
 }
 
 func pickFolderOS(ctx context.Context, initialDir string) (string, error) {
-	ps := "Add-Type -AssemblyName System.Windows.Forms; " +
-		"$d = New-Object System.Windows.Forms.FolderBrowserDialog; " +
-		"$d.Description = 'Select Workspace Folder for BridgeMCP'; "
-	if initialDir != "" {
-		ps += fmt.Sprintf("$d.SelectedPath = %q; ", initialDir)
-	}
-	ps += "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"
-	out, err := exec.CommandContext(ctx, "powershell", "-NoProfile", "-STA", "-Command", ps).Output()
+	const ps = `Add-Type -AssemblyName System.Windows.Forms; ` +
+		`$d = New-Object System.Windows.Forms.FolderBrowserDialog; ` +
+		`$d.Description = 'Select Workspace Folder for BridgeMCP'; ` +
+		`if ($env:BMCP_DIR) { $d.SelectedPath = $env:BMCP_DIR }; ` +
+		`if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }`
+	cmd := exec.CommandContext(ctx, "powershell", "-NoProfile", "-STA", "-Command", ps)
+	cmd.Env = append(os.Environ(), "BMCP_DIR="+initialDir)
+	cmd.WaitDelay = 2 * time.Second
+	out, err := cmd.Output()
 	if err != nil {
 		return "", nil
 	}
@@ -60,11 +63,19 @@ func pickFolderOS(ctx context.Context, initialDir string) (string, error) {
 }
 
 func copyClipboardOS(text string) error {
-	cmd := exec.Command("clip")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "clip")
 	cmd.Stdin = bytes.NewBufferString(text)
+	cmd.WaitDelay = 2 * time.Second
 	return cmd.Run()
 }
 
 func openBrowserOS(url string) error {
-	return exec.Command("cmd", "/c", "start", "", url).Start()
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
 }

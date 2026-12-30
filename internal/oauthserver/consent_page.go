@@ -6,6 +6,7 @@ import (
 )
 
 type consentPageData struct {
+	Nonce       string
 	RequestID   string
 	CSRFToken   string
 	ClientName  string
@@ -210,7 +211,7 @@ var consentTemplate = template.Must(template.New("consent").Parse(`<!doctype htm
     <div class="live">Waiting for approval (auto-redirects if decided in Local Console)...</div>
   </main>
 
-  <script>
+  <script nonce="{{.Nonce}}">
     (function() {
       var reqId = {{.RequestID}};
       var timer = setInterval(function() {
@@ -265,24 +266,31 @@ var errorTemplate = template.Must(template.New("error").Parse(`<!doctype html>
 </body>
 </html>`))
 
-func applyConsentHeaders(w http.ResponseWriter) {
+func applyConsentHeaders(w http.ResponseWriter, scriptNonce string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+	csp := "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+	if scriptNonce != "" {
+		csp += "; script-src 'nonce-" + scriptNonce + "'"
+	}
+	w.Header().Set("Content-Security-Policy", csp)
 }
 
 func renderConsentPage(w http.ResponseWriter, status int, data consentPageData) {
-	applyConsentHeaders(w)
+	if data.Nonce == "" {
+		data.Nonce = randomHex(16)
+	}
+	applyConsentHeaders(w, data.Nonce)
 	w.WriteHeader(status)
 	_ = consentTemplate.Execute(w, data)
 }
 
 func renderErrorPage(w http.ResponseWriter, status int, title, message string) {
-	applyConsentHeaders(w)
+	applyConsentHeaders(w, "")
 	w.WriteHeader(status)
 	_ = errorTemplate.Execute(w, errorPageData{Title: title, Message: message})
 }
