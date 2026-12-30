@@ -59,7 +59,7 @@ export const DICT = {
     stopped: "Server Berhenti",
     reconnect: "Sambungkan Ulang",
     stoppedHint:
-      "Jalankan ./start.sh untuk menyalakan kembali. Konsol ini akan tersambung otomatis.",
+      "Jalankan ./bridgemcp untuk menyalakan kembali. Konsol ini akan tersambung otomatis.",
     selfTest: "Tes Koneksi",
     stopServer: "Matikan",
     loopbackLabel: "Konsol Lokal",
@@ -336,7 +336,7 @@ export const DICT = {
     reconnecting: "Syncing...",
     stopped: "Server Stopped",
     reconnect: "Reconnect",
-    stoppedHint: "Run ./start.sh to restart. This console will reconnect automatically.",
+    stoppedHint: "Run ./bridgemcp to restart. This console will reconnect automatically.",
     selfTest: "Self-Test",
     stopServer: "Stop",
     loopbackLabel: "Loopback UI",

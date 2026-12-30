@@ -8,6 +8,8 @@ const MUTATION_HEADERS: Record<string, string> = {
   "X-BridgeMCP-Console": "1",
 };
 
+const RECONNECT_DELAYS_MS = [1500, 3000, 5000, 8000, 10000] as const;
+
 export async function postDashboard<T = Record<string, unknown>>(
   path: string,
   body: Record<string, unknown> = {},
@@ -45,7 +47,7 @@ export async function postDashboard<T = Record<string, unknown>>(
 /**
  * Pure realtime SSE subscription to /api/dashboard/events.
  * Updates immediately on every server event and ticks uptime every second
- * with zero polling and zero page refreshes.
+ * with capped exponential backoff on disconnects.
  */
 export function useBridgeRealtime() {
   const [state, setState] = useState<BridgeState | null>(null);
@@ -54,6 +56,7 @@ export function useBridgeRealtime() {
   useEffect(() => {
     let es: EventSource | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempt = 0;
     let closedByUser = false;
     let disposed = false;
 
@@ -64,6 +67,7 @@ export function useBridgeRealtime() {
       es.addEventListener("state", (ev) => {
         try {
           const parsed = JSON.parse((ev as MessageEvent).data) as BridgeState;
+          reconnectAttempt = 0;
           setState(parsed);
           setStatus("live");
         } catch {
@@ -76,6 +80,7 @@ export function useBridgeRealtime() {
           const { uptimeSec } = JSON.parse((ev as MessageEvent).data) as {
             uptimeSec: number;
           };
+          reconnectAttempt = 0;
           setState((prev) =>
             prev ? { ...prev, stats: { ...prev.stats, uptimeSec } } : prev
           );
@@ -95,7 +100,13 @@ export function useBridgeRealtime() {
         es?.close();
         if (disposed || closedByUser) return;
         setStatus("reconnecting");
-        reconnectTimer = setTimeout(connect, 1800);
+        const delay =
+          RECONNECT_DELAYS_MS[
+            Math.min(reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)
+          ];
+        reconnectAttempt += 1;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, delay);
       };
     };
 

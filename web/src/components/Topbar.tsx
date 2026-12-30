@@ -3,7 +3,7 @@ import type { ConnectionStatus } from "../hooks/useBridgeRealtime.ts";
 import type { Theme } from "../hooks/useTheme.ts";
 import type { BridgeState, Lang } from "../types.ts";
 import { BrandMark } from "./Sidebar.tsx";
-import { BTN_GHOST_DANGER, BTN_SECONDARY, Switch } from "./ui.tsx";
+import { BTN_GHOST_DANGER_SM, BTN_SECONDARY_SM, Switch } from "./ui.tsx";
 
 export interface TopbarLabels {
   readOnlyOn: string;
@@ -196,7 +196,7 @@ export function Topbar({
             type="button"
             onClick={onSelfTest}
             disabled={status !== "live"}
-            className={`${BTN_SECONDARY} !h-9 !px-3 !text-[12px] !rounded-lg shrink-0`}
+            className={`${BTN_SECONDARY_SM} shrink-0`}
             title={labels.selfTest}
           >
             <Zap className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400 shrink-0" />
@@ -207,7 +207,7 @@ export function Topbar({
             type="button"
             onClick={onStopClick}
             disabled={status !== "live"}
-            className={`${BTN_GHOST_DANGER} !h-9 !px-3 !text-[12px] !rounded-lg shrink-0`}
+            className={`${BTN_GHOST_DANGER_SM} shrink-0`}
             title={labels.stopServer}
           >
             <Power className="w-3.5 h-3.5 shrink-0" />

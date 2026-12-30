@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { FileCode2, RotateCcw, X } from "lucide-react";
 import type { BackupPreviewData } from "../../types.ts";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui.tsx";
@@ -21,8 +22,24 @@ export function BackupPreviewModal({
     undo: string;
   };
 }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/30 dark:bg-black/65 backdrop-blur-[3px] grid place-items-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={preview.record.relPath}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-neutral-950/30 dark:bg-black/65 backdrop-blur-[3px] grid place-items-center p-4"
+    >
       <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-[#111111] border border-neutral-200 dark:border-[#262626] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.65)] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-[#262626] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -34,6 +51,7 @@ export function BackupPreviewModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={labels.cancel}
             className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-[#262626] transition cursor-pointer"
           >
             <X className="w-4 h-4" />

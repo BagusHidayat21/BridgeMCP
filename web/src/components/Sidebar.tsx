@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   Activity,
   ArchiveRestore,
@@ -93,6 +94,15 @@ export function Sidebar({
   onStopClick: () => void;
   t: SidebarLabels;
 }) {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const navGroups: Array<{
     label: string;
     items: Array<{

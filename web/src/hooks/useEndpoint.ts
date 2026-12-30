@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BridgeState } from "../types.ts";
 
 export type EndpointMode = "tunnel" | "domain" | "local";
@@ -27,6 +27,15 @@ export function useEndpoint({
   };
 }) {
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const endpointMeta = useMemo<EndpointMeta>(() => {
     if (!state) {
@@ -68,16 +77,26 @@ export function useEndpoint({
 
   const copyText = useCallback(
     async (value: string, label?: string) => {
-      await navigator.clipboard.writeText(value);
-      showToast(label ?? labels.toastCopied);
+      try {
+        await navigator.clipboard.writeText(value);
+        showToast(label ?? labels.toastCopied);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Clipboard access denied", "err");
+      }
     },
     [showToast, labels.toastCopied]
   );
 
   const copyEndpoint = useCallback(async () => {
     await copyText(endpointMeta.url, labels.toastEndpointCopied);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
     setCopiedEndpoint(true);
-    window.setTimeout(() => setCopiedEndpoint(false), 1800);
+    copiedTimerRef.current = window.setTimeout(() => {
+      setCopiedEndpoint(false);
+      copiedTimerRef.current = null;
+    }, 1800);
   }, [copyText, endpointMeta.url, labels.toastEndpointCopied]);
 
   return {

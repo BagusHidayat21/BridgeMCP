@@ -37,7 +37,12 @@ export function ApprovalModal({
   const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/35 dark:bg-black/70 backdrop-blur-[3px] grid place-items-center p-4">
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={labels.title}
+      className="fixed inset-0 z-50 bg-neutral-950/35 dark:bg-black/70 backdrop-blur-[3px] grid place-items-center p-4"
+    >
       <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#111111] border border-neutral-200 dark:border-[#262626] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.18)] dark:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7)] overflow-hidden">
         <div className="h-1 bg-neutral-100 dark:bg-neutral-800">
           <div

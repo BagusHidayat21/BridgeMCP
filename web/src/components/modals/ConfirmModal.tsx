@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BTN_SECONDARY } from "../ui.tsx";
 
 export function ConfirmModal({
@@ -17,8 +18,24 @@ export function ConfirmModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onCancel]);
+
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/30 dark:bg-black/65 backdrop-blur-[3px] grid place-items-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+      className="fixed inset-0 z-50 bg-neutral-950/30 dark:bg-black/65 backdrop-blur-[3px] grid place-items-center p-4"
+    >
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-neutral-200 dark:border-[#262626] p-5 space-y-4 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_48px_-12px_rgba(0,0,0,0.65)]">
         <div>
           <h3 className="text-[15px] font-semibold text-neutral-950 dark:text-neutral-50">
