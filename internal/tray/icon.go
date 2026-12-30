@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 )
 
 // State describes the live status rendered in the system tray menu.
@@ -35,40 +36,83 @@ type Controller interface {
 	Quit()
 }
 
-// IconPNG builds a crisp 32x32 orange (#EA580C) BridgeMCP icon as PNG bytes.
+// IconPNG builds a crisp 32x32 orange (#EA580C) 3x3 node-grid BridgeMCP icon matching web/public/favicon.svg.
 func IconPNG() []byte {
-	const size = 32
+	const (
+		size = 32
+		ss   = 4
+		bgR  = 234.0
+		bgG  = 88.0
+		bgB  = 12.0
+	)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	bg := color.NRGBA{R: 234, G: 88, B: 12, A: 255}
-	fg := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			// Subtle rounded corners (radius 6)
-			if (x < 5 && y < 5 && (5-x)*(5-x)+(5-y)*(5-y) > 25) ||
-				(x >= size-5 && y < 5 && (x-(size-6))*(x-(size-6))+(5-y)*(5-y) > 25) ||
-				(x < 5 && y >= size-5 && (5-x)*(5-x)+(y-(size-6))*(y-(size-6)) > 25) ||
-				(x >= size-5 && y >= size-5 && (x-(size-6))*(x-(size-6))+(y-(size-6))*(y-(size-6)) > 25) {
+	type dot struct {
+		cx, cy, r float64
+		alpha     float64
+	}
+	dots := []dot{
+		{22, 22, 9.25, 1.0},
+		{50, 22, 9.25, 0.34},
+		{78, 22, 9.25, 1.0},
+		{22, 50, 9.25, 1.0},
+		{50, 50, 9.25, 1.0},
+		{78, 50, 9.25, 1.0},
+		{22, 78, 9.25, 1.0},
+		{50, 78, 9.25, 0.34},
+		{78, 78, 9.25, 1.0},
+	}
+
+	inRoundedRect := func(x, y, rx, ry, w, h, rad float64) bool {
+		if x < rx || x > rx+w || y < ry || y > ry+h {
+			return false
+		}
+		cx := max(rx+rad, min(x, rx+w-rad))
+		cy := max(ry+rad, min(y, ry+h-rad))
+		dx := x - cx
+		dy := y - cy
+		return dx*dx+dy*dy <= rad*rad
+	}
+
+	for py := 0; py < size; py++ {
+		for px := 0; px < size; px++ {
+			var rSum, gSum, bSum, aSum float64
+			for sy := 0; sy < ss; sy++ {
+				for sx := 0; sx < ss; sx++ {
+					u := (float64(px) + (float64(sx)+0.5)/float64(ss)) / float64(size) * 100.0
+					v := (float64(py) + (float64(sy)+0.5)/float64(ss)) / float64(size) * 100.0
+					if !inRoundedRect(u, v, 0, 0, 100, 100, 22) {
+						continue
+					}
+					cr, cg, cb := bgR, bgG, bgB
+					if inRoundedRect(u, v, 22, 45.5, 56, 9, 4.5) {
+						cr, cg, cb = 255, 255, 255
+					}
+					for _, d := range dots {
+						dx := u - d.cx
+						dy := v - d.cy
+						if dx*dx+dy*dy <= d.r*d.r {
+							cr = cr*(1-d.alpha) + 255*d.alpha
+							cg = cg*(1-d.alpha) + 255*d.alpha
+							cb = cb*(1-d.alpha) + 255*d.alpha
+						}
+					}
+					rSum += cr
+					gSum += cg
+					bSum += cb
+					aSum += 1.0
+				}
+			}
+			if aSum == 0 {
 				continue
 			}
-			img.Set(x, y, bg)
+			img.SetNRGBA(px, py, color.NRGBA{
+				R: uint8(math.Round(rSum / aSum)),
+				G: uint8(math.Round(gSum / aSum)),
+				B: uint8(math.Round(bSum / aSum)),
+				A: uint8(math.Round((aSum / float64(ss*ss)) * 255.0)),
+			})
 		}
-	}
-
-	// Minimal architectural bridge glyph
-	for x := 6; x < 26; x++ {
-		img.Set(x, 22, fg)
-		img.Set(x, 23, fg)
-	}
-	for y := 10; y < 23; y++ {
-		img.Set(8, y, fg)
-		img.Set(9, y, fg)
-		img.Set(22, y, fg)
-		img.Set(23, y, fg)
-	}
-	for x := 9; x < 23; x++ {
-		img.Set(x, 10, fg)
-		img.Set(x, 11, fg)
 	}
 
 	var buf bytes.Buffer
@@ -85,12 +129,12 @@ func IconICO() []byte {
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1)) // type: icon
 	_ = binary.Write(&buf, binary.LittleEndian, uint16(1)) // image count
 	// ICONDIRENTRY (16 bytes)
-	buf.WriteByte(32)                                            // width
-	buf.WriteByte(32)                                            // height
-	buf.WriteByte(0)                                             // color palette
-	buf.WriteByte(0)                                             // reserved
-	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))       // color planes
-	_ = binary.Write(&buf, binary.LittleEndian, uint16(32))      // bits per pixel
+	buf.WriteByte(32)                                       // width
+	buf.WriteByte(32)                                       // height
+	buf.WriteByte(0)                                        // color palette
+	buf.WriteByte(0)                                        // reserved
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))  // color planes
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(32)) // bits per pixel
 	_ = binary.Write(&buf, binary.LittleEndian, uint32(len(pngBytes)))
 	_ = binary.Write(&buf, binary.LittleEndian, uint32(6+16)) // offset
 	buf.Write(pngBytes)

@@ -169,11 +169,18 @@ var consentTemplate = template.Must(template.New("consent").Parse(`<!doctype htm
 <body>
   <main class="card">
     <div class="brand">
-      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#ea580c"/>
-        <path d="M9 17.5C9 13.91 12.134 11 16 11C19.866 11 23 13.91 23 17.5" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="9.5" cy="20" r="2.2" fill="white"/>
-        <circle cx="22.5" cy="20" r="2.2" fill="white"/>
+      <svg width="28" height="28" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="100" height="100" rx="22" fill="#ea580c"/>
+        <rect x="22" y="45.5" width="56" height="9" rx="4.5" fill="#ffffff"/>
+        <circle cx="22" cy="22" r="9.25" fill="#ffffff"/>
+        <circle cx="50" cy="22" r="9.25" fill="#ffffff" fill-opacity="0.34"/>
+        <circle cx="78" cy="22" r="9.25" fill="#ffffff"/>
+        <circle cx="22" cy="50" r="9.25" fill="#ffffff"/>
+        <circle cx="50" cy="50" r="9.25" fill="#ffffff"/>
+        <circle cx="78" cy="50" r="9.25" fill="#ffffff"/>
+        <circle cx="22" cy="78" r="9.25" fill="#ffffff"/>
+        <circle cx="50" cy="78" r="9.25" fill="#ffffff" fill-opacity="0.34"/>
+        <circle cx="78" cy="78" r="9.25" fill="#ffffff"/>
       </svg>
       <div>
         <div class="brand-title">BridgeMCP</div>

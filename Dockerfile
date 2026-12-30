@@ -9,6 +9,10 @@ RUN pnpm build
 
 FROM golang:1.24-alpine AS go-builder
 
+ARG VERSION=1.0.0
+ARG COMMIT=docker
+ARG BUILD_DATE=unknown
+
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -16,7 +20,9 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY web/embed.go ./web/embed.go
 COPY --from=ui-builder /app/web/dist ./web/dist
-RUN CGO_ENABLED=0 go build -tags headless -ldflags="-s -w" -o /out/bridgemcp ./cmd/bridgemcp
+RUN CGO_ENABLED=0 go build -tags headless \
+    -ldflags="-s -w -X bridgemcp/internal/version.Version=${VERSION} -X bridgemcp/internal/version.Commit=${COMMIT} -X bridgemcp/internal/version.BuildDate=${BUILD_DATE}" \
+    -o /out/bridgemcp ./cmd/bridgemcp
 
 FROM alpine:3.21
 
