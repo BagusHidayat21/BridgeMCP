@@ -14,7 +14,8 @@ cat > "${APP_DIR}/bridgemcp.desktop" <<EOF
 Type=Application
 Name=BridgeMCP
 Comment=Lightweight, hardened Web-to-Local MCP Connector
-Exec=bash -lc 'cd "${PROJECT_DIR}" && ./bridgemcp'
+Path=${PROJECT_DIR}
+Exec="${PROJECT_DIR}/bridgemcp"
 Icon=bridgemcp
 Terminal=false
 Categories=Development;Utility;

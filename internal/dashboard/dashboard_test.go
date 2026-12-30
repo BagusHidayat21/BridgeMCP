@@ -16,6 +16,7 @@ import (
 	"bridgemcp/internal/approval"
 	"bridgemcp/internal/audit"
 	"bridgemcp/internal/config"
+	"bridgemcp/internal/mcp"
 	"bridgemcp/internal/oauthserver"
 	"bridgemcp/internal/security"
 	"bridgemcp/internal/tunnel"
@@ -61,6 +62,9 @@ func setupDashboardTest(t *testing.T) (*httptest.Server, *config.Store, *Broker)
 	cfg.Subscribe(func() { broker.Broadcast("state", h.State()) })
 
 	mux := http.NewServeMux()
+	mcpHandler := mcp.NewHandler(cfg, auditStore, verifier, mcp.NewRegistry(approvals), func() int { return 3847 })
+	mcpHandler.Register(mux)
+	oauthSrv.Register(mux)
 	h.Register(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -79,13 +83,23 @@ func TestDashboardSecurityStateSSEAndStatic(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 
-	// Forwarded header blocked (403)
+	// Forwarded header blocked (403) on console root
 	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/", nil)
 	req.Host = "127.0.0.1:3847"
 	req.Header.Set("X-Forwarded-For", "1.2.3.4")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("expected 403 with X-Forwarded-For, got %v", resp)
+	}
+	_ = resp.Body.Close()
+
+	// Public /favicon.svg remains reachable through proxy headers on unified mux
+	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/favicon.svg", nil)
+	req.Host = "127.0.0.1:3847"
+	req.Header.Set("CF-Connecting-IP", "203.0.113.10")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on public /favicon.svg via proxy, got %v %v", resp, err)
 	}
 	_ = resp.Body.Close()
 

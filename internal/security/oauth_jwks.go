@@ -16,6 +16,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -113,8 +114,10 @@ func (v *OAuthVerifier) resolveJWKSURI(ctx context.Context, oauth config.OAuthCo
 		}
 		decodeErr := json.NewDecoder(io.LimitReader(resp.Body, maxJWKSBodyBytes)).Decode(&doc)
 		_ = resp.Body.Close()
-		if resp.StatusCode == http.StatusOK && decodeErr == nil && strings.HasPrefix(doc.JwksURI, "http") {
-			return doc.JwksURI, nil
+		if resp.StatusCode == http.StatusOK && decodeErr == nil {
+			if parsed, err := url.Parse(doc.JwksURI); err == nil && parsed.Host != "" && (parsed.Scheme == "https" || parsed.Scheme == "http") {
+				return doc.JwksURI, nil
+			}
 		}
 	}
 	return base + "/.well-known/jwks.json", nil

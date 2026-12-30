@@ -107,6 +107,10 @@ func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	if !handleCORSAndMethod(w, r, http.MethodPost) {
 		return
 	}
+	if !s.limiter.Allow("rev:"+ClientIP(r), 60, time.Minute) {
+		writeOAuthError(w, http.StatusTooManyRequests, "slow_down", "Too many revocation requests")
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxOAuthBodyBytes)
 	if err := r.ParseForm(); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "Invalid form payload")

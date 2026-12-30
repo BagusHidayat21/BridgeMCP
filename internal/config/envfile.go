@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
+
+var envFileMu sync.Mutex
 
 // GenerateAuthToken returns a cryptographically random 256-bit hex token.
 func GenerateAuthToken() (string, error) {
@@ -19,6 +22,14 @@ func GenerateAuthToken() (string, error) {
 		return "", fmt.Errorf("generate auth token: %w", err)
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func unquoteEnvValue(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+		return v[1 : len(v)-1]
+	}
+	return v
 }
 
 // ParseEnvFile reads key=value pairs from a dotenv file.
@@ -42,7 +53,7 @@ func ParseEnvFile(path string) (map[string]string, bool, error) {
 		}
 		k = strings.TrimSpace(k)
 		if k != "" {
-			out[k] = strings.TrimSpace(v)
+			out[k] = unquoteEnvValue(v)
 		}
 	}
 	return out, true, nil
@@ -53,11 +64,14 @@ func sanitizeEnvValue(val string) string {
 }
 
 // PersistEnvUpdates updates keys in envPath while preserving comments and ordering,
-// writing atomically with mode 0600.
+// writing atomically with mode 0600 and serializing concurrent disk writes.
 func PersistEnvUpdates(envPath string, updates map[string]string) error {
 	if envPath == "" || len(updates) == 0 {
 		return nil
 	}
+	envFileMu.Lock()
+	defer envFileMu.Unlock()
+
 	if err := os.MkdirAll(filepath.Dir(envPath), 0o755); err != nil {
 		return err
 	}
@@ -111,6 +125,10 @@ func PersistEnvUpdates(envPath string, updates map[string]string) error {
 	_, _ = rand.Read(randBuf)
 	tmp := fmt.Sprintf("%s.%d.%s.tmp", envPath, os.Getpid(), hex.EncodeToString(randBuf))
 	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, envPath); err != nil {

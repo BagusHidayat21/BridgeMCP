@@ -3,6 +3,7 @@ package oauthserver
 import (
 	"crypto/subtle"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -10,15 +11,36 @@ import (
 	"bridgemcp/internal/security"
 )
 
+const maxAuthParamBytes = 512
+
+var pkceChallengeRE = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
+
+func isSecureRequest(r *http.Request) bool {
+	return r.TLS != nil ||
+		strings.HasPrefix(strings.ToLower(r.Header.Get("X-Forwarded-Proto")), "https") ||
+		r.Header.Get("CF-Connecting-IP") != ""
+}
+
 func (s *Server) setCSRFCookie(w http.ResponseWriter, r *http.Request, token string) {
-	secure := r.TLS != nil || strings.HasPrefix(strings.ToLower(r.Header.Get("X-Forwarded-Proto")), "https") || r.Header.Get("CF-Connecting-IP") != ""
 	http.SetCookie(w, &http.Cookie{
 		Name:     csrfCookieName,
 		Value:    token,
 		Path:     "/oauth/authorize",
 		MaxAge:   int(pendingAuthTTL.Seconds()),
 		HttpOnly: true,
-		Secure:   secure,
+		Secure:   isSecureRequest(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (s *Server) clearCSRFCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     csrfCookieName,
+		Value:    "",
+		Path:     "/oauth/authorize",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   isSecureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -40,6 +62,11 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAuthorizeGET(w http.ResponseWriter, r *http.Request, snap config.Snapshot) {
+	if !s.limiter.Allow("authget:"+ClientIP(r), 30, time.Minute) {
+		renderErrorPage(w, http.StatusTooManyRequests, "Too Many Requests", "Please wait a moment before starting another authorization request.")
+		return
+	}
+
 	q := r.URL.Query()
 	clientID := strings.TrimSpace(q.Get("client_id"))
 	redirectURI := strings.TrimSpace(q.Get("redirect_uri"))
@@ -77,23 +104,27 @@ func (s *Server) handleAuthorizeGET(w http.ResponseWriter, r *http.Request, snap
 		http.Redirect(w, r, target, http.StatusFound)
 	}
 
+	if len(state) > maxAuthParamBytes || len(scopeRaw) > maxAuthParamBytes || len(resourceRaw) > maxAuthParamBytes {
+		renderErrorPage(w, http.StatusBadRequest, "Invalid Request", "Authorization parameters exceed maximum allowed length.")
+		return
+	}
 	if responseType != "code" {
 		redirectErr("unsupported_response_type", "Only response_type=code is supported")
 		return
 	}
-	if codeChallenge == "" || codeChallengeMethod != "S256" {
-		redirectErr("invalid_request", "PKCE with code_challenge_method=S256 is required")
+	if codeChallengeMethod != "S256" || !pkceChallengeRE.MatchString(codeChallenge) {
+		redirectErr("invalid_request", "PKCE with valid S256 code_challenge is required")
 		return
 	}
 
 	expectedResource := security.ResolveResourceURL(snap, r, s.port())
 	resource := expectedResource
 	if resourceRaw != "" {
-		if strings.TrimRight(resourceRaw, "/") != strings.TrimRight(expectedResource, "/") {
+		if trimSlash(resourceRaw) != trimSlash(expectedResource) {
 			redirectErr("invalid_target", "Requested resource does not match this MCP endpoint")
 			return
 		}
-		resource = strings.TrimRight(resourceRaw, "/")
+		resource = trimSlash(resourceRaw)
 	}
 
 	scopes := s.normalizeRequestedScopes(scopeRaw, snap)
@@ -139,6 +170,7 @@ func (s *Server) handleAuthorizePOST(w http.ResponseWriter, r *http.Request, sna
 
 	redirectURL, errMsg, status := s.SubmitConsentForm(reqID, formCSRF, action, secret, snap)
 	if redirectURL != "" {
+		s.clearCSRFCookie(w, r)
 		http.Redirect(w, r, redirectURL, http.StatusFound)
 		return
 	}
@@ -161,12 +193,18 @@ func (s *Server) handleAuthorizePOST(w http.ResponseWriter, r *http.Request, sna
 func (s *Server) handleAuthorizeStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	if _, ok := s.guardEnabled(w, r); !ok {
 		return
 	}
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
 		writeOAuthError(w, http.StatusMethodNotAllowed, "invalid_request", "Method not allowed")
+		return
+	}
+	if !s.limiter.Allow("authstat:"+ClientIP(r), 120, time.Minute) {
+		writeOAuthError(w, http.StatusTooManyRequests, "slow_down", "Too many status requests")
 		return
 	}
 	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
