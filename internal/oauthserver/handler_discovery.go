@@ -32,7 +32,7 @@ func (s *Server) handleAuthServerMetadata(w http.ResponseWriter, r *http.Request
 		"code_challenge_methods_supported":      []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none", "client_secret_post", "client_secret_basic"},
 		"scopes_supported":                      scopes,
-		"service_documentation":                 "https://github.com/hidayat-dev/BridgeMCP",
+		"service_documentation":                 "https://github.com/BagusHidayat21/BridgeMCP",
 	}
 	if snap.OAuth.AllowDynamicRegistration {
 		meta["registration_endpoint"] = issuer + "/oauth/register"

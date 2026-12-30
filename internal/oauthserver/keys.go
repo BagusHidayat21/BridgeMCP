@@ -196,9 +196,13 @@ func (km *KeyManager) VerifyJWT(token string) (map[string]any, error) {
 	}
 
 	km.mu.RLock()
-	pub := &km.priv.PublicKey
+	priv := km.priv
 	activeKid := km.kid
 	km.mu.RUnlock()
+	if priv == nil {
+		return nil, errors.New("signing key not initialized")
+	}
+	pub := &priv.PublicKey
 
 	if hdr.Kid != "" && hdr.Kid != activeKid {
 		return nil, errors.New("JWT signing key has been rotated or is unknown")

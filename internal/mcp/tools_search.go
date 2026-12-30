@@ -21,6 +21,14 @@ func searchWorkspace(ctx context.Context, safeDir, pattern string, maxMatches in
 			"--line-number",
 			"--no-heading",
 			"--max-count", fmt.Sprintf("%d", maxMatches),
+			"--glob", "!.env",
+			"--glob", "!.env.*",
+			"--glob", "!*.pem",
+			"--glob", "!*.key",
+			"--glob", "!*.p12",
+			"--glob", "!*.pfx",
+			"--glob", "!*.jks",
+			"--glob", "!.mcp-oauth/**",
 			"--",
 			pattern,
 			safeDir,
@@ -49,9 +57,12 @@ func searchWorkspace(ctx context.Context, safeDir, pattern string, maxMatches in
 			return filepath.SkipAll
 		}
 		if d.IsDir() {
-			if vault.IsIgnoredDir(d.Name()) {
+			if vault.IsIgnoredDir(d.Name()) || security.IsDeniedSensitivePath(p) {
 				return filepath.SkipDir
 			}
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 || security.IsDeniedSensitivePath(p) {
 			return nil
 		}
 		info, err := d.Info()

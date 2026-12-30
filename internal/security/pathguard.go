@@ -45,6 +45,17 @@ func resolveRealOrAncestor(candidate string) (string, error) {
 	}
 }
 
+// IsDeniedSensitivePath reports whether path matches a blocked sensitive file pattern.
+func IsDeniedSensitivePath(path string) bool {
+	normalized := filepath.ToSlash(path)
+	for _, rx := range deniedPatterns {
+		if rx.MatchString(normalized) {
+			return true
+		}
+	}
+	return false
+}
+
 // ResolveSafePath confines userInput inside allowed workspace roots and blocks sensitive files.
 func ResolveSafePath(userInput string, roots []string, defaultRoot string) (string, error) {
 	if userInput == "" || strings.ContainsRune(userInput, '\x00') {
@@ -88,11 +99,8 @@ func ResolveSafePath(userInput string, roots []string, defaultRoot string) (stri
 		return "", errors.New("access denied: path is outside allowed workspace roots")
 	}
 
-	normalized := filepath.ToSlash(realTarget)
-	for _, rx := range deniedPatterns {
-		if rx.MatchString(normalized) {
-			return "", errors.New("access denied: sensitive file pattern blocked")
-		}
+	if IsDeniedSensitivePath(realTarget) {
+		return "", errors.New("access denied: sensitive file pattern blocked")
 	}
 	return realTarget, nil
 }

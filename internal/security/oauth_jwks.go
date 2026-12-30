@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net/http"
 	"strings"
@@ -21,7 +22,10 @@ import (
 	"bridgemcp/internal/config"
 )
 
-const minForceRefreshInterval = 10 * time.Second
+const (
+	minForceRefreshInterval = 10 * time.Second
+	maxJWKSBodyBytes        = 1 << 20 // 1 MiB
+)
 
 type jwtHeader struct {
 	Alg string `json:"alg"`
@@ -107,7 +111,7 @@ func (v *OAuthVerifier) resolveJWKSURI(ctx context.Context, oauth config.OAuthCo
 		var doc struct {
 			JwksURI string `json:"jwks_uri"`
 		}
-		decodeErr := json.NewDecoder(resp.Body).Decode(&doc)
+		decodeErr := json.NewDecoder(io.LimitReader(resp.Body, maxJWKSBodyBytes)).Decode(&doc)
 		_ = resp.Body.Close()
 		if resp.StatusCode == http.StatusOK && decodeErr == nil && strings.HasPrefix(doc.JwksURI, "http") {
 			return doc.JwksURI, nil
@@ -164,7 +168,7 @@ func (v *OAuthVerifier) getKeys(ctx context.Context, oauth config.OAuthConfig, f
 		return nil, fmt.Errorf("failed to fetch JWKS (%d)", resp.StatusCode)
 	}
 	var payload jwksPayload
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxJWKSBodyBytes)).Decode(&payload); err != nil {
 		return nil, fmt.Errorf("invalid JWKS payload: %w", err)
 	}
 

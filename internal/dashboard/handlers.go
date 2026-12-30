@@ -121,8 +121,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/dashboard/playground", h.requireMutation(h.handlePlayground))
 	mux.HandleFunc("POST /api/dashboard/shutdown", h.requireMutation(h.handleShutdown))
 
-	// Static embedded React SPA
+	// Static embedded React SPA (public /favicon.svg is served by mcp.Handler)
 	mux.HandleFunc("GET /{$}", h.handleStatic)
-	mux.HandleFunc("GET /favicon.svg", h.handleStatic)
 	mux.HandleFunc("GET /assets/", h.handleStatic)
 }

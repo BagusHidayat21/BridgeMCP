@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -174,9 +175,14 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, snap.MaxBodyBytes+1))
-	if err != nil || int64(len(body)) > snap.MaxBodyBytes {
-		writeRPCError(w, http.StatusRequestEntityTooLarge, nil, -32000, "Payload Too Large")
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, snap.MaxBodyBytes))
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeRPCError(w, http.StatusRequestEntityTooLarge, nil, -32000, "Payload Too Large")
+			return
+		}
+		writeRPCError(w, http.StatusBadRequest, nil, -32700, "Failed to read request body")
 		return
 	}
 

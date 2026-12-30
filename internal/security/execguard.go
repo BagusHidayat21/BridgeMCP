@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -32,26 +31,38 @@ const (
 	maxConcurrent  = 3
 )
 
-var (
-	execMu     sync.Mutex
-	activeExec int
-)
+var execSem = make(chan struct{}, maxConcurrent)
+
+var blockedNodeFlags = []string{
+	"-e", "--eval",
+	"-p", "--print",
+	"-r", "--require",
+	"--import",
+	"--loader",
+	"--experimental-loader",
+}
+
+func matchesFlag(arg, flag string) bool {
+	return arg == flag || strings.HasPrefix(arg, flag+"=")
+}
 
 func validateArgs(bin string, args []string) error {
 	if bin == "git" {
 		for _, a := range args {
-			if a == "-c" || strings.HasPrefix(a, "-c=") ||
-				strings.HasPrefix(a, "--config-env") ||
-				strings.HasPrefix(a, "--upload-pack") ||
-				strings.HasPrefix(a, "--exec") {
+			if matchesFlag(a, "-c") ||
+				matchesFlag(a, "--config-env") ||
+				matchesFlag(a, "--upload-pack") ||
+				matchesFlag(a, "--exec") {
 				return fmt.Errorf("blocked dangerous git flag: %s", a)
 			}
 		}
 	}
 	if bin == "node" {
 		for _, a := range args {
-			if a == "-e" || a == "--eval" || a == "-p" || a == "--print" || a == "-r" || a == "--require" {
-				return fmt.Errorf("blocked inline code execution flag for node: %s", a)
+			for _, f := range blockedNodeFlags {
+				if matchesFlag(a, f) {
+					return fmt.Errorf("blocked inline code execution flag for node: %s", a)
+				}
 			}
 		}
 	}
@@ -111,18 +122,12 @@ func SafeRunCommand(parent context.Context, bin string, args []string, safeCwd s
 		timeoutMs = 20000
 	}
 
-	execMu.Lock()
-	if activeExec >= maxConcurrent {
-		execMu.Unlock()
+	select {
+	case execSem <- struct{}{}:
+		defer func() { <-execSem }()
+	default:
 		return ExecResult{}, errors.New("too many concurrent commands running")
 	}
-	activeExec++
-	execMu.Unlock()
-	defer func() {
-		execMu.Lock()
-		activeExec--
-		execMu.Unlock()
-	}()
 
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
@@ -130,6 +135,7 @@ func SafeRunCommand(parent context.Context, bin string, args []string, safeCwd s
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = safeCwd
 	cmd.Env = buildSafeEnv()
+	cmd.WaitDelay = 3 * time.Second
 
 	stdout := &limitedBuffer{limit: maxOutputBytes}
 	stderr := &limitedBuffer{limit: maxOutputBytes}
