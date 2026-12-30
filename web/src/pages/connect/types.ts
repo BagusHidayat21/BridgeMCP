@@ -109,5 +109,6 @@ export interface ConnectLabels {
   connectAdvTabSessions: string;
   connectAdvTabAuth: string;
   connectSessionsCount: string;
+  connectClientsCount: string;
   connectDomainsCount: string;
 }

@@ -163,7 +163,7 @@ export function AuthModeCard({
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="text-neutral-700 dark:text-neutral-200 truncate">
               {isBuiltinOAuth
-                ? `${sessionsCount} ${t.connectSessionsCount} · ${state?.oauth.builtin.clients.length ?? 0} client`
+                ? `${sessionsCount} ${t.connectSessionsCount} · ${state?.oauth.builtin.clients.length ?? 0} ${t.connectClientsCount}`
                 : t.connectOauthExternalSummary}
             </span>
           </div>

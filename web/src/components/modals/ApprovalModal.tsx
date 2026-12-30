@@ -1,11 +1,11 @@
 import { Check, ShieldAlert, X } from "lucide-react";
+import { useCountdown } from "../../hooks/useCountdown.ts";
 import type { PendingApproval } from "../../types.ts";
 import { BTN_GHOST_DANGER, BTN_PRIMARY, INPUT } from "../ui.tsx";
 
 export function ApprovalModal({
   item,
   queueCount,
-  nowMs,
   reason,
   onReasonChange,
   busy,
@@ -15,7 +15,6 @@ export function ApprovalModal({
 }: {
   item: PendingApproval;
   queueCount: number;
-  nowMs: number;
   reason: string;
   onReasonChange: (v: string) => void;
   busy: boolean;
@@ -29,12 +28,7 @@ export function ApprovalModal({
     expiresIn: string;
   };
 }) {
-  const expiresMs = Date.parse(item.expiresAt);
-  const createdMs = Date.parse(item.createdAt);
-  const totalMs = Math.max(1000, expiresMs - createdMs);
-  const remainingMs = Math.max(0, expiresMs - nowMs);
-  const remainingSec = Math.ceil(remainingMs / 1000);
-  const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+  const { remainingSec, pct } = useCountdown(item.createdAt, item.expiresAt);
 
   return (
     <div

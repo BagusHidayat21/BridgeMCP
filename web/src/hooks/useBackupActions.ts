@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { postDashboard } from "./useBridgeRealtime.ts";
 import type { BackupPreviewData } from "../types.ts";
 
@@ -18,22 +18,40 @@ export function useBackupActions({
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<BackupPreviewData | null>(null);
+  const previewAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      previewAbortRef.current?.abort();
+    };
+  }, []);
+
+  const closePreview = useCallback(() => setPreview(null), []);
 
   const previewBackup = useCallback(
     async (backupId: string) => {
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+
       setBusyId(backupId);
       try {
         const res = await fetch(
           `/api/dashboard/backups/preview?id=${encodeURIComponent(backupId)}`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: controller.signal }
         );
         const data = (await res.json()) as BackupPreviewData & { error?: string };
         if (!res.ok) throw new Error(data.error || "Error");
-        setPreview(data);
+        if (!controller.signal.aborted) {
+          setPreview(data);
+        }
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         showToast(err instanceof Error ? err.message : "Error", "err");
       } finally {
-        setBusyId(null);
+        if (!controller.signal.aborted) {
+          setBusyId(null);
+        }
       }
     },
     [showToast]
@@ -77,7 +95,7 @@ export function useBackupActions({
   return {
     busyId,
     preview,
-    closePreview: () => setPreview(null),
+    closePreview,
     previewBackup,
     restoreBackup,
     deleteBackup,

@@ -19,7 +19,9 @@ export function useWorkspaces({
     setPickerBusy(true);
     try {
       const res = await postDashboard<{ cancelled?: boolean; added?: string }>(
-        "/api/dashboard/roots/pick"
+        "/api/dashboard/roots/pick",
+        {},
+        { timeoutMs: 0 }
       );
       if (!res.cancelled && res.added) {
         showToast(`${labels.toastFolderAdded}: ${res.added}`);

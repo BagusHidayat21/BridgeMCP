@@ -1,11 +1,11 @@
 import { Check, KeyRound, X } from "lucide-react";
+import { useCountdown } from "../../hooks/useCountdown.ts";
 import type { PendingOAuthAuthorization } from "../../types.ts";
 import { BTN_GHOST_DANGER, BTN_PRIMARY } from "../ui.tsx";
 
 export function OAuthConsentModal({
   item,
   queueCount,
-  nowMs,
   busy,
   onApprove,
   onDeny,
@@ -13,7 +13,6 @@ export function OAuthConsentModal({
 }: {
   item: PendingOAuthAuthorization;
   queueCount: number;
-  nowMs: number;
   busy: boolean;
   onApprove: () => void;
   onDeny: () => void;
@@ -24,12 +23,7 @@ export function OAuthConsentModal({
     expiresIn: string;
   };
 }) {
-  const expiresMs = Date.parse(item.expiresAt);
-  const createdMs = Date.parse(item.createdAt);
-  const totalMs = Math.max(1000, expiresMs - createdMs);
-  const remainingMs = Math.max(0, expiresMs - nowMs);
-  const remainingSec = Math.ceil(remainingMs / 1000);
-  const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+  const { remainingSec, pct } = useCountdown(item.createdAt, item.expiresAt);
 
   return (
     <div

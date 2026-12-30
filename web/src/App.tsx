@@ -83,10 +83,19 @@ export function App() {
     clearModal,
     labels: t,
   });
+  const handleOverwriteConflict = useCallback(
+    (trashId: string) => {
+      const match = vaultData.trash.find((item) => item.id === trashId);
+      setModal({ type: "overwrite_trash", id: trashId, relPath: match?.relPath });
+    },
+    [vaultData.trash]
+  );
+
   const trashActions = useTrashActions({
     refreshVault: vaultData.refresh,
     showToast,
     clearModal,
+    onOverwriteConflict: handleOverwriteConflict,
     labels: t,
   });
 
@@ -292,7 +301,6 @@ export function App() {
         pendingApprovalsCount={approvals.pendingApprovalsCount}
         activeOAuthConsent={approvals.activeOAuthConsent}
         pendingOAuthConsentsCount={approvals.pendingOAuthConsentsCount}
-        nowMs={approvals.nowMs}
         denyReason={approvals.denyReason}
         onDenyReasonChange={approvals.setDenyReason}
         decisionBusy={approvals.decisionBusy}
@@ -306,6 +314,7 @@ export function App() {
         onConfirmRotateOAuthKey={() => void oauthSessions.rotateSigningKey()}
         onConfirmEmptyTrash={() => void trashActions.emptyTrash()}
         onConfirmDeleteBackup={(id) => void backupActions.deleteBackup(id)}
+        onConfirmOverwriteTrash={(id) => void trashActions.restoreTrash(id, true)}
         toast={toast}
         t={t}
       />

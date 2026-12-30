@@ -19,7 +19,6 @@ export function useApprovals({
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [denyReason, setDenyReason] = useState("");
   const [oauthConsentBusy, setOauthConsentBusy] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const pendingApprovals = state?.approvals?.pending ?? [];
   const activeApproval = pendingApprovals[0] ?? null;
@@ -28,14 +27,10 @@ export function useApprovals({
 
   useEffect(() => {
     const totalPending = pendingApprovals.length + pendingOAuthConsents.length;
-    if (totalPending === 0) {
-      document.title = "BridgeMCP | Local MCP Console";
-      return;
-    }
-    document.title = `(${totalPending}) Approval Pending | BridgeMCP`;
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(id);
+    document.title =
+      totalPending === 0
+        ? "BridgeMCP | Local MCP Console"
+        : `(${totalPending}) Approval Pending | BridgeMCP`;
   }, [pendingApprovals.length, pendingOAuthConsents.length]);
 
   const decideToolApproval = useCallback(
@@ -89,7 +84,6 @@ export function useApprovals({
     activeApproval,
     pendingOAuthConsentsCount: pendingOAuthConsents.length,
     activeOAuthConsent,
-    nowMs,
     decisionBusy,
     denyReason,
     setDenyReason,

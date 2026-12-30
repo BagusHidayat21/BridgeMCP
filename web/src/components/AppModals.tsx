@@ -18,7 +18,8 @@ export type ActiveModal =
   | "rotate"
   | "rotate_oauth_key"
   | "empty_trash"
-  | { type: "delete_backup"; id: string; relPath: string };
+  | { type: "delete_backup"; id: string; relPath: string }
+  | { type: "overwrite_trash"; id: string; relPath?: string };
 
 export interface AppModalsLabels {
   vaultPreviewSnapshot: string;
@@ -44,6 +45,8 @@ export interface AppModalsLabels {
   confirmEmptyTrashDesc: string;
   confirmDeleteBackupTitle: string;
   confirmDeleteBackupDesc: string;
+  confirmOverwriteTrashTitle: string;
+  confirmOverwriteTrash: string;
   confirm: string;
 }
 
@@ -56,7 +59,6 @@ export function AppModals({
   pendingApprovalsCount,
   activeOAuthConsent,
   pendingOAuthConsentsCount,
-  nowMs,
   denyReason,
   onDenyReasonChange,
   decisionBusy,
@@ -70,6 +72,7 @@ export function AppModals({
   onConfirmRotateOAuthKey,
   onConfirmEmptyTrash,
   onConfirmDeleteBackup,
+  onConfirmOverwriteTrash,
   toast,
   t,
 }: {
@@ -81,7 +84,6 @@ export function AppModals({
   pendingApprovalsCount: number;
   activeOAuthConsent: PendingOAuthAuthorization | null;
   pendingOAuthConsentsCount: number;
-  nowMs: number;
   denyReason: string;
   onDenyReasonChange: (v: string) => void;
   decisionBusy: boolean;
@@ -95,9 +97,33 @@ export function AppModals({
   onConfirmRotateOAuthKey: () => void;
   onConfirmEmptyTrash: () => void;
   onConfirmDeleteBackup: (id: string) => void;
+  onConfirmOverwriteTrash: (id: string) => void;
   toast: ToastMessage | null;
   t: AppModalsLabels;
 }) {
+  const modalCopy =
+    modal === "stop"
+      ? { title: t.confirmStopTitle, description: t.confirmStopDesc }
+      : modal === "rotate"
+        ? { title: t.confirmRotateTitle, description: t.confirmRotateDesc }
+        : modal === "rotate_oauth_key"
+          ? { title: t.oauthConfirmRotateKeyTitle, description: t.oauthConfirmRotateKeyDesc }
+          : modal === "empty_trash"
+            ? { title: t.confirmEmptyTrashTitle, description: t.confirmEmptyTrashDesc }
+            : modal && modal.type === "overwrite_trash"
+              ? {
+                  title: t.confirmOverwriteTrashTitle,
+                  description: t.confirmOverwriteTrash,
+                  detail: modal.relPath,
+                }
+              : modal
+                ? {
+                    title: t.confirmDeleteBackupTitle,
+                    description: t.confirmDeleteBackupDesc,
+                    detail: modal.relPath,
+                  }
+                : null;
+
   return (
     <>
       {backupPreview && (
@@ -120,7 +146,6 @@ export function AppModals({
         <ApprovalModal
           item={activeApproval}
           queueCount={pendingApprovalsCount}
-          nowMs={nowMs}
           reason={denyReason}
           onReasonChange={onDenyReasonChange}
           busy={decisionBusy}
@@ -140,7 +165,6 @@ export function AppModals({
         <OAuthConsentModal
           item={activeOAuthConsent}
           queueCount={pendingOAuthConsentsCount}
-          nowMs={nowMs}
           busy={oauthConsentBusy}
           onApprove={() => onDecideOAuthConsent(true)}
           onDeny={() => onDecideOAuthConsent(false)}
@@ -153,35 +177,11 @@ export function AppModals({
         />
       )}
 
-      {modal && (
+      {modal && modalCopy && (
         <ConfirmModal
-          title={
-            modal === "stop"
-              ? t.confirmStopTitle
-              : modal === "rotate"
-                ? t.confirmRotateTitle
-                : modal === "rotate_oauth_key"
-                  ? t.oauthConfirmRotateKeyTitle
-                  : modal === "empty_trash"
-                    ? t.confirmEmptyTrashTitle
-                    : t.confirmDeleteBackupTitle
-          }
-          description={
-            modal === "stop"
-              ? t.confirmStopDesc
-              : modal === "rotate"
-                ? t.confirmRotateDesc
-                : modal === "rotate_oauth_key"
-                  ? t.oauthConfirmRotateKeyDesc
-                  : modal === "empty_trash"
-                    ? t.confirmEmptyTrashDesc
-                    : t.confirmDeleteBackupDesc
-          }
-          detail={
-            typeof modal === "object" && modal.type === "delete_backup"
-              ? modal.relPath
-              : undefined
-          }
+          title={modalCopy.title}
+          description={modalCopy.description}
+          detail={modalCopy.detail}
           cancelLabel={t.cancel}
           confirmLabel={t.confirm}
           onCancel={onCancelModal}
@@ -190,6 +190,7 @@ export function AppModals({
             else if (modal === "rotate") onConfirmRotateToken();
             else if (modal === "rotate_oauth_key") onConfirmRotateOAuthKey();
             else if (modal === "empty_trash") onConfirmEmptyTrash();
+            else if (modal.type === "overwrite_trash") onConfirmOverwriteTrash(modal.id);
             else onConfirmDeleteBackup(modal.id);
           }}
         />

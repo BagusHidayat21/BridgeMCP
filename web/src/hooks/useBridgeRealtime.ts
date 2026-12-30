@@ -10,21 +10,32 @@ const MUTATION_HEADERS: Record<string, string> = {
 
 const RECONNECT_DELAYS_MS = [1500, 3000, 5000, 8000, 10000] as const;
 
+export interface PostDashboardOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
 export async function postDashboard<T = Record<string, unknown>>(
   path: string,
   body: Record<string, unknown> = {},
-  retries = 2
+  opts: PostDashboardOptions = {}
 ): Promise<T> {
+  const retries = opts.retries ?? 0;
+  const timeoutMs = opts.timeoutMs ?? 30_000;
   const payload = JSON.stringify(body);
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(path, {
+      const init: RequestInit = {
         method: "POST",
         headers: MUTATION_HEADERS,
         body: payload,
-      });
+      };
+      if (timeoutMs > 0 && typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) {
+        init.signal = AbortSignal.timeout(timeoutMs);
+      }
+      const res = await fetch(path, init);
       const data = (await res.json().catch(() => ({}))) as T & { error?: string };
       if (!res.ok) {
         throw new Error(data.error || `Request failed (HTTP ${res.status})`);

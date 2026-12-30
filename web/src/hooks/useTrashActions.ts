@@ -5,21 +5,23 @@ export function useTrashActions({
   refreshVault,
   showToast,
   clearModal,
+  onOverwriteConflict,
   labels,
 }: {
   refreshVault: () => Promise<void>;
   showToast: (msg: string, tone?: "ok" | "err") => void;
   clearModal: () => void;
+  onOverwriteConflict: (trashId: string) => void;
   labels: {
     toastTrashRestored: string;
     toastTrashEmptied: string;
-    confirmOverwriteTrash: string;
   };
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const restoreTrash = useCallback(
     async (trashId: string, overwrite = false): Promise<void> => {
+      if (overwrite) clearModal();
       setBusyId(trashId);
       try {
         await postDashboard("/api/dashboard/trash/restore", { id: trashId, overwrite });
@@ -28,11 +30,7 @@ export function useTrashActions({
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Error";
         if (!overwrite && msg.includes("already exists")) {
-          if (window.confirm(labels.confirmOverwriteTrash)) {
-            setBusyId(null);
-            await restoreTrash(trashId, true);
-            return;
-          }
+          onOverwriteConflict(trashId);
         } else {
           showToast(msg, "err");
         }
@@ -40,7 +38,7 @@ export function useTrashActions({
         setBusyId(null);
       }
     },
-    [refreshVault, showToast, labels.toastTrashRestored, labels.confirmOverwriteTrash]
+    [clearModal, onOverwriteConflict, refreshVault, showToast, labels.toastTrashRestored]
   );
 
   const emptyTrash = useCallback(async () => {

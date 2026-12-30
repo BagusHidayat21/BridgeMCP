@@ -249,6 +249,7 @@ export const DICT = {
     toastBackupDeleted: "Salinan cadangan dihapus",
     toastTrashRestored: "Berkas dipulihkan dari sampah",
     toastTrashEmptied: "Folder sampah dikosongkan",
+    confirmOverwriteTrashTitle: "Timpa Berkas yang Sudah Ada?",
     confirmOverwriteTrash: "Berkas dengan nama sama sudah ada. Timpa berkas tersebut?",
     toastSaved: "Perubahan disimpan",
     tableTime: "Waktu",
@@ -303,6 +304,7 @@ export const DICT = {
     connectAdvTabSessions: "Aplikasi & Sesi",
     connectAdvTabAuth: "Mode & Provider",
     connectSessionsCount: "sesi",
+    connectClientsCount: "klien",
     connectDomainsCount: "domain",
   },
   en: {
@@ -527,6 +529,7 @@ export const DICT = {
     toastBackupDeleted: "Snapshot deleted",
     toastTrashRestored: "Item restored from trash",
     toastTrashEmptied: "Trash emptied",
+    confirmOverwriteTrashTitle: "Overwrite Existing File?",
     confirmOverwriteTrash: "A file already exists at this path. Overwrite it?",
     toastSaved: "Changes saved",
     tableTime: "Time",
@@ -581,6 +584,7 @@ export const DICT = {
     connectAdvTabSessions: "Apps & Sessions",
     connectAdvTabAuth: "Mode & Provider",
     connectSessionsCount: "sessions",
+    connectClientsCount: "clients",
     connectDomainsCount: "domains",
   },
 } as const satisfies Record<Lang, Record<string, string>>;
