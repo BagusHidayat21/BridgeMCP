@@ -110,9 +110,10 @@ func sliceStrArg(args map[string]any, key string) []string {
 	return out
 }
 
-func truncateText(s string, max int) string {
-	if len(s) <= max {
+func truncateText(s string, maxChars int) string {
+	runes := []rune(s)
+	if len(runes) <= maxChars {
 		return s
 	}
-	return s[:max] + "\n... [truncated]"
+	return string(runes[:maxChars]) + "\n... [truncated]"
 }

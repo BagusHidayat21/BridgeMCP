@@ -13,7 +13,7 @@ import (
 func extractClientCredentials(r *http.Request) (clientID, clientSecret string, err *OAuthError) {
 	bodyID := strings.TrimSpace(r.PostFormValue("client_id"))
 	bodySecret := r.PostFormValue("client_secret")
-	if encoded, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Basic "); ok {
+	if scheme, encoded, ok := strings.Cut(strings.TrimSpace(r.Header.Get("Authorization")), " "); ok && strings.EqualFold(scheme, "Basic") {
 		if bodyID != "" || bodySecret != "" {
 			return "", "", &OAuthError{Status: 400, Code: "invalid_request", Description: "Client credentials must not be sent in both Authorization header and body"}
 		}

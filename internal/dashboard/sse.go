@@ -12,6 +12,7 @@ import (
 // Broker fans out Server-Sent Events to connected loopback dashboard tabs.
 type Broker struct {
 	mu      sync.Mutex
+	closed  bool
 	clients map[chan []byte]struct{}
 }
 
@@ -42,6 +43,10 @@ func (b *Broker) Broadcast(event string, payload any) {
 		return
 	}
 	b.mu.Lock()
+	if b.closed {
+		b.mu.Unlock()
+		return
+	}
 	for ch := range b.clients {
 		select {
 		case ch <- frame:
@@ -68,6 +73,10 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request, initialState 
 
 	ch := make(chan []byte, 16)
 	b.mu.Lock()
+	if b.closed {
+		b.mu.Unlock()
+		return
+	}
 	b.clients[ch] = struct{}{}
 	b.mu.Unlock()
 	defer func() {
@@ -120,6 +129,7 @@ func (b *Broker) StartHeartbeat(ctx context.Context, uptimeFn func() int64) {
 // CloseAll disconnects all active SSE client channels.
 func (b *Broker) CloseAll() {
 	b.mu.Lock()
+	b.closed = true
 	for ch := range b.clients {
 		close(ch)
 		delete(b.clients, ch)

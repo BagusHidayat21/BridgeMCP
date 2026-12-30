@@ -259,14 +259,17 @@ func PreviewBackup(
 		}
 	}
 
-	truncated := len(backupText) > maxPreviewChars
-	if truncated {
-		backupText = backupText[:maxPreviewChars] + "\n... (truncated)"
-	}
-	if currentPtr != nil && len(*currentPtr) > maxPreviewChars {
+	truncated := false
+	if runes := []rune(backupText); len(runes) > maxPreviewChars {
 		truncated = true
-		cut := (*currentPtr)[:maxPreviewChars] + "\n... (truncated)"
-		currentPtr = &cut
+		backupText = string(runes[:maxPreviewChars]) + "\n... (truncated)"
+	}
+	if currentPtr != nil {
+		if runes := []rune(*currentPtr); len(runes) > maxPreviewChars {
+			truncated = true
+			cut := string(runes[:maxPreviewChars]) + "\n... (truncated)"
+			currentPtr = &cut
+		}
 	}
 
 	return BackupPreview{

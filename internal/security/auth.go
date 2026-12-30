@@ -17,12 +17,13 @@ func VerifyBearerToken(authHeader, expectedToken string) bool {
 	return subtle.ConstantTimeCompare(h1[:], h2[:]) == 1
 }
 
-// ExtractBearerToken returns the Bearer token value or "" if absent.
+// ExtractBearerToken returns the Bearer token value or "" if absent (case-insensitive per RFC 9110).
 func ExtractBearerToken(authHeader string) string {
-	if !strings.HasPrefix(authHeader, "Bearer ") {
+	scheme, rest, ok := strings.Cut(strings.TrimSpace(authHeader), " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
 		return ""
 	}
-	return strings.TrimSpace(authHeader[7:])
+	return strings.TrimSpace(rest)
 }
 
 // MaskToken obscures a token for display in UI/notifications.
