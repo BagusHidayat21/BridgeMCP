@@ -12,21 +12,31 @@ func (s *Store) RotateToken() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.mu.Lock()
-	s.authToken = next
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
 	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_AUTH_TOKEN": next}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.authToken = next
+	s.mu.Unlock()
+
 	s.notify()
 	return next, nil
 }
 
 // UpdateOAuth validates and applies partial OAuth 2.1 updates.
 func (s *Store) UpdateOAuth(patch OAuthPatch) (OAuthConfig, error) {
-	s.mu.Lock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	nextMode := s.oauth.Mode
 	nextProvider := s.oauth.Provider
 	nextIssuer := s.oauth.Issuer
@@ -42,7 +52,7 @@ func (s *Store) UpdateOAuth(patch OAuthPatch) (OAuthConfig, error) {
 	dataDir := s.oauth.DataDir
 	token := s.authToken
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
 	var err error
 	if patch.Mode != nil {
@@ -107,6 +117,26 @@ func (s *Store) UpdateOAuth(patch OAuthPatch) (OAuthConfig, error) {
 		}
 	}
 
+	envUpdates := map[string]string{
+		"MCP_AUTH_MODE":             string(nextMode),
+		"MCP_AUTH_TOKEN":            token,
+		"MCP_OAUTH_PROVIDER":        string(nextProvider),
+		"MCP_OAUTH_ISSUER":          nextIssuer,
+		"MCP_OAUTH_JWKS_URI":        nextJwksURI,
+		"MCP_OAUTH_AUDIENCE":        nextAudience,
+		"MCP_OAUTH_RESOURCE_URL":    nextResourceURL,
+		"MCP_OAUTH_SCOPES":          strings.Join(nextScopes, ","),
+		"MCP_OAUTH_ALLOW_DCR":       strconv.FormatBool(nextAllowDCR),
+		"MCP_OAUTH_ACCESS_TTL_SEC":  strconv.FormatInt(nextAccessTTL, 10),
+		"MCP_OAUTH_REFRESH_TTL_SEC": strconv.FormatInt(nextRefreshTTL, 10),
+	}
+	if patch.OwnerSecret != nil {
+		envUpdates["MCP_OAUTH_OWNER_SECRET"] = nextOwnerSecret
+	}
+	if err := PersistEnvUpdates(envPath, envUpdates); err != nil {
+		return OAuthConfig{}, err
+	}
+
 	s.mu.Lock()
 	s.authToken = token
 	s.oauth.Mode = nextMode
@@ -138,25 +168,6 @@ func (s *Store) UpdateOAuth(patch OAuthPatch) (OAuthConfig, error) {
 	}
 	s.mu.Unlock()
 
-	envUpdates := map[string]string{
-		"MCP_AUTH_MODE":             string(nextMode),
-		"MCP_AUTH_TOKEN":            token,
-		"MCP_OAUTH_PROVIDER":        string(nextProvider),
-		"MCP_OAUTH_ISSUER":          nextIssuer,
-		"MCP_OAUTH_JWKS_URI":        nextJwksURI,
-		"MCP_OAUTH_AUDIENCE":        nextAudience,
-		"MCP_OAUTH_RESOURCE_URL":    nextResourceURL,
-		"MCP_OAUTH_SCOPES":          strings.Join(nextScopes, ","),
-		"MCP_OAUTH_ALLOW_DCR":       strconv.FormatBool(nextAllowDCR),
-		"MCP_OAUTH_ACCESS_TTL_SEC":  strconv.FormatInt(nextAccessTTL, 10),
-		"MCP_OAUTH_REFRESH_TTL_SEC": strconv.FormatInt(nextRefreshTTL, 10),
-	}
-	if patch.OwnerSecret != nil {
-		envUpdates["MCP_OAUTH_OWNER_SECRET"] = nextOwnerSecret
-	}
-	if err := PersistEnvUpdates(envPath, envUpdates); err != nil {
-		return OAuthConfig{}, err
-	}
 	s.notify()
 	return out, nil
 }

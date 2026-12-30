@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,19 +29,26 @@ func (s *Store) AddWorkspaceRoot(rawDir string) (string, error) {
 		return "", fmt.Errorf("path is not a directory: %s", real)
 	}
 
-	s.mu.Lock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	if slices.Contains(s.workspaceRoots, real) {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return real, nil
 	}
-	s.workspaceRoots = append(s.workspaceRoots, real)
-	joined := strings.Join(s.workspaceRoots, ",")
+	nextRoots := append(slices.Clone(s.workspaceRoots), real)
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_WORKSPACE_ROOTS": joined}); err != nil {
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_WORKSPACE_ROOTS": strings.Join(nextRoots, ",")}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.workspaceRoots = nextRoots
+	s.mu.Unlock()
+
 	s.notify()
 	return real, nil
 }
@@ -48,24 +56,42 @@ func (s *Store) AddWorkspaceRoot(rawDir string) (string, error) {
 // RemoveWorkspaceRoot removes a workspace directory (must keep at least one).
 func (s *Store) RemoveWorkspaceRoot(rawDir string) error {
 	target := strings.TrimSpace(rawDir)
-	s.mu.Lock()
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	if len(s.workspaceRoots) <= 1 {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return errors.New("at least one workspace root must remain active")
 	}
 	idx := slices.Index(s.workspaceRoots, target)
+	if idx == -1 && target != "" {
+		if abs, err := filepath.Abs(target); err == nil {
+			if real, err := filepath.EvalSymlinks(abs); err == nil {
+				idx = slices.Index(s.workspaceRoots, real)
+			} else {
+				idx = slices.Index(s.workspaceRoots, abs)
+			}
+		}
+	}
 	if idx == -1 {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return errors.New("folder not found in workspace roots")
 	}
-	s.workspaceRoots = append(s.workspaceRoots[:idx], s.workspaceRoots[idx+1:]...)
-	joined := strings.Join(s.workspaceRoots, ",")
+	nextRoots := slices.Clone(s.workspaceRoots)
+	nextRoots = append(nextRoots[:idx], nextRoots[idx+1:]...)
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_WORKSPACE_ROOTS": joined}); err != nil {
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_WORKSPACE_ROOTS": strings.Join(nextRoots, ",")}); err != nil {
 		return err
 	}
+
+	s.mu.Lock()
+	s.workspaceRoots = nextRoots
+	s.mu.Unlock()
+
 	s.notify()
 	return nil
 }
@@ -76,20 +102,28 @@ func (s *Store) AddTunnelHost(rawHost string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.mu.Lock()
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	if slices.Contains(s.tunnelHosts, host) {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return host, nil
 	}
-	s.tunnelHosts = append(s.tunnelHosts, host)
-	s.allowedHosts[host] = true
-	joined := strings.Join(s.tunnelHosts, ",")
+	nextHosts := append(slices.Clone(s.tunnelHosts), host)
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_TUNNEL_HOSTS": joined}); err != nil {
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_TUNNEL_HOSTS": strings.Join(nextHosts, ",")}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.tunnelHosts = nextHosts
+	s.allowedHosts[host] = true
+	s.mu.Unlock()
+
 	s.notify()
 	return host, nil
 }
@@ -97,21 +131,30 @@ func (s *Store) AddTunnelHost(rawHost string) (string, error) {
 // RemoveTunnelHost deletes a custom tunnel hostname from the allowlist.
 func (s *Store) RemoveTunnelHost(rawHost string) (string, error) {
 	target := strings.ToLower(strings.TrimSpace(rawHost))
-	s.mu.Lock()
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	idx := slices.Index(s.tunnelHosts, target)
 	if idx == -1 {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return "", errors.New("tunnel hostname not found in list")
 	}
-	s.tunnelHosts = append(s.tunnelHosts[:idx], s.tunnelHosts[idx+1:]...)
-	delete(s.allowedHosts, target)
-	joined := strings.Join(s.tunnelHosts, ",")
+	nextHosts := slices.Clone(s.tunnelHosts)
+	nextHosts = append(nextHosts[:idx], nextHosts[idx+1:]...)
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_TUNNEL_HOSTS": joined}); err != nil {
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_TUNNEL_HOSTS": strings.Join(nextHosts, ",")}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.tunnelHosts = nextHosts
+	delete(s.allowedHosts, target)
+	s.mu.Unlock()
+
 	s.notify()
 	return target, nil
 }
@@ -122,19 +165,31 @@ func (s *Store) AddAllowedOrigin(rawOrigin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s.mu.Lock()
+
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
 	if s.allowedOrigins[origin] {
-		s.mu.Unlock()
+		s.mu.RUnlock()
 		return origin, nil
 	}
-	s.allowedOrigins[origin] = true
-	joined := strings.Join(sortedKeys(s.allowedOrigins), ",")
+	nextOrigins := maps.Clone(s.allowedOrigins)
+	if nextOrigins == nil {
+		nextOrigins = make(map[string]bool)
+	}
+	nextOrigins[origin] = true
 	envPath := s.envFilePath
-	s.mu.Unlock()
+	s.mu.RUnlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_ALLOWED_ORIGINS": joined}); err != nil {
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_ALLOWED_ORIGINS": strings.Join(sortedKeys(nextOrigins), ",")}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.allowedOrigins = nextOrigins
+	s.mu.Unlock()
+
 	s.notify()
 	return origin, nil
 }
@@ -142,19 +197,32 @@ func (s *Store) AddAllowedOrigin(rawOrigin string) (string, error) {
 // RemoveAllowedOrigin deletes a CORS origin from the allowlist.
 func (s *Store) RemoveAllowedOrigin(rawOrigin string) (string, error) {
 	target := strings.TrimSpace(rawOrigin)
-	s.mu.Lock()
-	if !s.allowedOrigins[target] {
-		s.mu.Unlock()
-		return "", errors.New("origin not found in list")
-	}
-	delete(s.allowedOrigins, target)
-	joined := strings.Join(sortedKeys(s.allowedOrigins), ",")
-	envPath := s.envFilePath
-	s.mu.Unlock()
 
-	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_ALLOWED_ORIGINS": joined}); err != nil {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
+	if !s.allowedOrigins[target] {
+		if norm, err := normalizeAllowedOrigin(target); err == nil && s.allowedOrigins[norm] {
+			target = norm
+		} else {
+			s.mu.RUnlock()
+			return "", errors.New("origin not found in list")
+		}
+	}
+	nextOrigins := maps.Clone(s.allowedOrigins)
+	delete(nextOrigins, target)
+	envPath := s.envFilePath
+	s.mu.RUnlock()
+
+	if err := PersistEnvUpdates(envPath, map[string]string{"MCP_ALLOWED_ORIGINS": strings.Join(sortedKeys(nextOrigins), ",")}); err != nil {
 		return "", err
 	}
+
+	s.mu.Lock()
+	s.allowedOrigins = nextOrigins
+	s.mu.Unlock()
+
 	s.notify()
 	return target, nil
 }

@@ -3,9 +3,10 @@ package security
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"bridgemcp/internal/config"
@@ -15,6 +16,11 @@ func writeJSONError(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func isLoopbackHostname(h string) bool {
+	h = strings.ToLower(strings.TrimSpace(h))
+	return h == "127.0.0.1" || h == "localhost" || h == "::1"
 }
 
 // ApplySecurityHeaders applies baseline hardening headers and CORS allowlist.
@@ -40,14 +46,18 @@ func IsLocalLoopbackRequest(r *http.Request, boundPort int) bool {
 		return false
 	}
 	if r.Header.Get("X-Forwarded-For") != "" ||
+		r.Header.Get("X-Forwarded-Host") != "" ||
+		r.Header.Get("X-Forwarded-Proto") != "" ||
 		r.Header.Get("CF-Connecting-IP") != "" ||
 		r.Header.Get("Forwarded") != "" ||
 		r.Header.Get("X-Real-IP") != "" {
 		return false
 	}
-	reqHost := strings.ToLower(strings.TrimSpace(r.Host))
-	return reqHost == fmt.Sprintf("127.0.0.1:%d", boundPort) ||
-		reqHost == fmt.Sprintf("localhost:%d", boundPort)
+	reqHost, reqPort, err := net.SplitHostPort(strings.TrimSpace(r.Host))
+	if err != nil {
+		return false
+	}
+	return isLoopbackHostname(reqHost) && reqPort == strconv.Itoa(boundPort)
 }
 
 // IsValidLocalMutation adds CSRF protection (custom header + Origin check) for loopback mutations.
@@ -58,10 +68,13 @@ func IsValidLocalMutation(r *http.Request, boundPort int) bool {
 	if r.Header.Get("X-BridgeMCP-Console") != "1" {
 		return false
 	}
-	origin := strings.ToLower(strings.TrimSpace(r.Header.Get("Origin")))
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin != "" {
-		return origin == fmt.Sprintf("http://127.0.0.1:%d", boundPort) ||
-			origin == fmt.Sprintf("http://localhost:%d", boundPort)
+		u, err := url.Parse(origin)
+		if err != nil || !strings.EqualFold(u.Scheme, "http") {
+			return false
+		}
+		return isLoopbackHostname(u.Hostname()) && u.Port() == strconv.Itoa(boundPort)
 	}
 	return true
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,60 +10,82 @@ import (
 
 // UpdateToolPolicy toggles read-only mode and/or an individual tool.
 func (s *Store) UpdateToolPolicy(readOnly *bool, tool string, enabled *bool) (ToolPolicyConfig, error) {
-	s.mu.Lock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
+	nextRO := s.readOnly
+	nextDisabled := maps.Clone(s.disabledTools)
+	envPath := s.envFilePath
+	s.mu.RUnlock()
+
+	if nextDisabled == nil {
+		nextDisabled = make(map[string]bool)
+	}
 	if readOnly != nil {
-		s.readOnly = *readOnly
+		nextRO = *readOnly
 	}
 	if tool != "" {
 		normalized := strings.ToLower(strings.TrimSpace(tool))
 		if !slices.Contains(AllToolNames, normalized) {
-			s.mu.Unlock()
 			return ToolPolicyConfig{}, fmt.Errorf("unknown tool name: %s", tool)
 		}
-		nextEnabled := s.disabledTools[normalized]
+		nextEnabled := nextDisabled[normalized]
 		if enabled != nil {
 			nextEnabled = *enabled
 		}
 		if nextEnabled {
-			delete(s.disabledTools, normalized)
+			delete(nextDisabled, normalized)
 		} else {
-			s.disabledTools[normalized] = true
+			nextDisabled[normalized] = true
 		}
 	}
-	ro := s.readOnly
-	disabled := sortedKeys(s.disabledTools)
-	envPath := s.envFilePath
-	s.mu.Unlock()
+	disabled := sortedKeys(nextDisabled)
 
 	if err := PersistEnvUpdates(envPath, map[string]string{
-		"MCP_READ_ONLY":      strconv.FormatBool(ro),
+		"MCP_READ_ONLY":      strconv.FormatBool(nextRO),
 		"MCP_DISABLED_TOOLS": strings.Join(disabled, ","),
 	}); err != nil {
 		return ToolPolicyConfig{}, err
 	}
+
+	s.mu.Lock()
+	s.readOnly = nextRO
+	s.disabledTools = nextDisabled
+	s.mu.Unlock()
+
 	s.notify()
-	return ToolPolicyConfig{ReadOnly: ro, DisabledTools: disabled}, nil
+	return ToolPolicyConfig{ReadOnly: nextRO, DisabledTools: disabled}, nil
 }
 
 // UpdateApproval updates HITL approval toggle and timeout.
 func (s *Store) UpdateApproval(enabled *bool, timeoutMs *int) (ApprovalConfig, error) {
-	s.mu.Lock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	s.mu.RLock()
+	nextCfg := s.approvals
+	envPath := s.envFilePath
+	s.mu.RUnlock()
+
 	if enabled != nil {
-		s.approvals.Enabled = *enabled
+		nextCfg.Enabled = *enabled
 	}
 	if timeoutMs != nil {
-		s.approvals.TimeoutMs = clampInt(*timeoutMs, 5000, 300000)
+		nextCfg.TimeoutMs = clampInt(*timeoutMs, 5000, 300000)
 	}
-	cfg := s.approvals
-	envPath := s.envFilePath
-	s.mu.Unlock()
 
 	if err := PersistEnvUpdates(envPath, map[string]string{
-		"MCP_REQUIRE_APPROVAL":    strconv.FormatBool(cfg.Enabled),
-		"MCP_APPROVAL_TIMEOUT_MS": strconv.Itoa(cfg.TimeoutMs),
+		"MCP_REQUIRE_APPROVAL":    strconv.FormatBool(nextCfg.Enabled),
+		"MCP_APPROVAL_TIMEOUT_MS": strconv.Itoa(nextCfg.TimeoutMs),
 	}); err != nil {
 		return ApprovalConfig{}, err
 	}
+
+	s.mu.Lock()
+	s.approvals = nextCfg
+	s.mu.Unlock()
+
 	s.notify()
-	return cfg, nil
+	return nextCfg, nil
 }

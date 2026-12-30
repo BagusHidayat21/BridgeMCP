@@ -12,6 +12,7 @@ import (
 
 // Store owns live thread-safe configuration synced atomically with .env.
 type Store struct {
+	writeMu        sync.Mutex
 	mu             sync.RWMutex
 	nextListenerID int
 	listeners      map[int]func()

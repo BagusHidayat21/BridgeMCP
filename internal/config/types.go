@@ -126,7 +126,8 @@ func (s Snapshot) IsAllowedHost(hostHeader string, boundPort int) bool {
 	}
 	if boundPort > 0 {
 		if normalized == fmt.Sprintf("127.0.0.1:%d", boundPort) ||
-			normalized == fmt.Sprintf("localhost:%d", boundPort) {
+			normalized == fmt.Sprintf("localhost:%d", boundPort) ||
+			normalized == fmt.Sprintf("[::1]:%d", boundPort) {
 			return true
 		}
 	}
