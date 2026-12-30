@@ -60,7 +60,7 @@ func (t *EditFileTool) Execute(ctx context.Context, snap config.Snapshot, args m
 	oldText := strArg(args, "old_text", "")
 	newText := strArg(args, "new_text", "")
 	expectedSHA := strArg(args, "expected_sha256", "")
-	raw, err := os.ReadFile(target)
+	raw, err := readFileBounded(target, maxReadFileBytes)
 	if err != nil {
 		return err.Error(), true
 	}
@@ -132,7 +132,7 @@ func (t *WriteFileTool) Execute(ctx context.Context, snap config.Snapshot, args 
 
 	var prevBytes []byte
 	existed := false
-	if raw, err := os.ReadFile(target); err == nil {
+	if raw, err := readFileBounded(target, maxReadFileBytes); err == nil {
 		existed = true
 		prevBytes = raw
 		if !overwrite {

@@ -153,7 +153,7 @@ func RunPlayground(ctx context.Context, snap config.Snapshot, tool, arg string) 
 		if err != nil {
 			return "", err
 		}
-		raw, err := os.ReadFile(target)
+		raw, err := readFileBounded(target, maxReadFileBytes)
 		if err != nil {
 			return "", err
 		}

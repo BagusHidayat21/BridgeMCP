@@ -14,6 +14,22 @@ import (
 	"bridgemcp/internal/vault"
 )
 
+const maxReadFileBytes int64 = 10 * 1024 * 1024 // 10 MiB
+
+func readFileBounded(path string, maxBytes int64) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("path is a directory: %s", path)
+	}
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("file too large (%d bytes; max %d bytes)", info.Size(), maxBytes)
+	}
+	return os.ReadFile(path)
+}
+
 func walkFiles(dir string, maxDepth, limit int) []string {
 	out := make([]string, 0)
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -26,10 +42,13 @@ func walkFiles(dir string, maxDepth, limit int) []string {
 		}
 		depth := strings.Count(filepath.ToSlash(rel), "/")
 		if d.IsDir() {
-			if vault.IsIgnoredDir(d.Name()) || depth > maxDepth {
+			if vault.IsIgnoredDir(d.Name()) || security.IsDeniedSensitivePath(p) || depth > maxDepth {
 				return filepath.SkipDir
 			}
 			out = append(out, filepath.ToSlash(rel)+"/")
+			return nil
+		}
+		if security.IsDeniedSensitivePath(p) {
 			return nil
 		}
 		if depth <= maxDepth {
@@ -105,7 +124,7 @@ func (t *ReadFileTool) Execute(_ context.Context, snap config.Snapshot, args map
 	if err != nil {
 		return err.Error(), true
 	}
-	raw, err := os.ReadFile(target)
+	raw, err := readFileBounded(target, maxReadFileBytes)
 	if err != nil {
 		return err.Error(), true
 	}

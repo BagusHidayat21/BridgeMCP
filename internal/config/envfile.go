@@ -48,6 +48,10 @@ func ParseEnvFile(path string) (map[string]string, bool, error) {
 	return out, true, nil
 }
 
+func sanitizeEnvValue(val string) string {
+	return strings.NewReplacer("\r", "", "\n", "", "\x00", "").Replace(val)
+}
+
 // PersistEnvUpdates updates keys in envPath while preserving comments and ordering,
 // writing atomically with mode 0600.
 func PersistEnvUpdates(envPath string, updates map[string]string) error {
@@ -67,7 +71,14 @@ func PersistEnvUpdates(envPath string, updates map[string]string) error {
 		lines = strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
 	}
 
-	remaining := maps.Clone(updates)
+	remaining := make(map[string]string, len(updates))
+	for k, v := range updates {
+		cleanKey := strings.TrimSpace(sanitizeEnvValue(k))
+		if cleanKey == "" || strings.Contains(cleanKey, "=") {
+			continue
+		}
+		remaining[cleanKey] = sanitizeEnvValue(v)
+	}
 	next := make([]string, 0, len(lines)+len(remaining))
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)

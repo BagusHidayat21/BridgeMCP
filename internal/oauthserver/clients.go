@@ -7,9 +7,14 @@ import (
 	"time"
 )
 
+const maxRedirectURIsPerClient = 10
+
 func (s *Server) RegisterClient(req RegisterClientRequest, dynamic bool) (*Client, string, *OAuthError) {
 	if len(req.RedirectURIs) == 0 {
 		return nil, "", &OAuthError{Status: 400, Code: "invalid_redirect_uri", Description: "At least one redirect_uri is required"}
+	}
+	if len(req.RedirectURIs) > maxRedirectURIsPerClient {
+		return nil, "", &OAuthError{Status: 400, Code: "invalid_redirect_uri", Description: "Too many redirect_uris (max 10)"}
 	}
 	cleanRedirects := make([]string, 0, len(req.RedirectURIs))
 	for _, uri := range req.RedirectURIs {
