@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,132 +9,6 @@ import (
 	"strings"
 	"sync"
 )
-
-type AuthMode string
-
-const (
-	AuthBearer AuthMode = "bearer"
-	AuthOAuth  AuthMode = "oauth"
-	AuthHybrid AuthMode = "hybrid"
-)
-
-type OAuthProviderMode string
-
-const (
-	OAuthProviderBuiltin  OAuthProviderMode = "builtin"
-	OAuthProviderExternal OAuthProviderMode = "external"
-)
-
-const DefaultMaxBodyBytes int64 = 1024 * 1024 // 1 MiB
-
-var AllToolNames = []string{
-	"list_files",
-	"read_file",
-	"edit_file",
-	"write_file",
-	"delete_to_trash",
-	"search_code",
-	"run_command",
-}
-
-var MutatingTools = map[string]bool{
-	"edit_file":       true,
-	"write_file":      true,
-	"delete_to_trash": true,
-	"run_command":     true,
-}
-
-var placeholderTokens = map[string]bool{
-	"": true,
-	"replace_with_64_char_random_hex_token_at_least_32_chars": true,
-	"ganti_dengan_64_karakter_hex_acak_minimal_32_karakter":   true,
-}
-
-type OAuthConfig struct {
-	Mode                     AuthMode          `json:"mode"`
-	Provider                 OAuthProviderMode `json:"provider"`
-	Issuer                   string            `json:"issuer"`
-	JwksURI                  string            `json:"jwksUri"`
-	Audience                 string            `json:"audience"`
-	ResourceURL              string            `json:"resourceUrl"`
-	RequiredScopes           []string          `json:"requiredScopes"`
-	AllowDynamicRegistration bool              `json:"allowDynamicRegistration"`
-	AccessTokenTTLSec        int64             `json:"accessTokenTtlSec"`
-	RefreshTokenTTLSec       int64             `json:"refreshTokenTtlSec"`
-	OwnerSecret              string            `json:"-"`
-	DataDir                  string            `json:"-"`
-	JwksCacheTTLMs           int64             `json:"-"`
-	ClockSkewSec             int64             `json:"-"`
-}
-
-type ApprovalConfig struct {
-	Enabled   bool `json:"enabled"`
-	TimeoutMs int  `json:"timeoutMs"`
-}
-
-type ToolPolicyConfig struct {
-	ReadOnly      bool     `json:"readOnly"`
-	DisabledTools []string `json:"disabledTools"`
-}
-
-// Snapshot is an immutable point-in-time copy of runtime configuration.
-type Snapshot struct {
-	Host           string
-	Port           int
-	AuthToken      string
-	WorkspaceRoots []string
-	DefaultRoot    string
-	AllowedOrigins []string
-	TunnelHosts    []string
-	AllowedHosts   []string
-	MaxBodyBytes   int64
-	OAuth          OAuthConfig
-	Approvals      ApprovalConfig
-	ToolPolicy     ToolPolicyConfig
-}
-
-// IsToolEnabled reports whether tool is allowed under policy and read-only mode.
-func (s Snapshot) IsToolEnabled(tool string) bool {
-	if slices.Contains(s.ToolPolicy.DisabledTools, tool) {
-		return false
-	}
-	if s.ToolPolicy.ReadOnly && MutatingTools[tool] {
-		return false
-	}
-	return true
-}
-
-// IsAllowedHost checks hostHeader against static/dynamic hosts and boundPort loopback.
-func (s Snapshot) IsAllowedHost(hostHeader string, boundPort int) bool {
-	normalized := strings.ToLower(strings.TrimSpace(hostHeader))
-	if normalized == "" {
-		return false
-	}
-	if slices.Contains(s.AllowedHosts, normalized) {
-		return true
-	}
-	if boundPort > 0 {
-		if normalized == fmt.Sprintf("127.0.0.1:%d", boundPort) ||
-			normalized == fmt.Sprintf("localhost:%d", boundPort) {
-			return true
-		}
-	}
-	return false
-}
-
-// IsAllowedOrigin reports whether origin is present in the allowlist.
-func (s Snapshot) IsAllowedOrigin(origin string) bool {
-	if origin == "" {
-		return false
-	}
-	return slices.Contains(s.AllowedOrigins, origin)
-}
-
-// Options overrides env-loaded values (e.g., CLI flags).
-type Options struct {
-	Host string
-	Port int // -1 keeps env/default value
-}
 
 // Store owns live thread-safe configuration synced atomically with .env.
 type Store struct {
@@ -156,104 +29,6 @@ type Store struct {
 	approvals      ApprovalConfig
 	readOnly       bool
 	disabledTools  map[string]bool
-}
-
-func parseAuthMode(raw string) (AuthMode, error) {
-	val := strings.ToLower(strings.TrimSpace(raw))
-	if val == "" {
-		return AuthBearer, nil
-	}
-	switch AuthMode(val) {
-	case AuthBearer, AuthOAuth, AuthHybrid:
-		return AuthMode(val), nil
-	default:
-		return "", fmt.Errorf("invalid MCP_AUTH_MODE %q: use bearer, oauth, or hybrid", raw)
-	}
-}
-
-func parseOAuthProvider(raw, issuer, jwksURI string) (OAuthProviderMode, error) {
-	val := strings.ToLower(strings.TrimSpace(raw))
-	if val == "" {
-		if issuer != "" || jwksURI != "" {
-			return OAuthProviderExternal, nil
-		}
-		return OAuthProviderBuiltin, nil
-	}
-	switch OAuthProviderMode(val) {
-	case OAuthProviderBuiltin, OAuthProviderExternal:
-		return OAuthProviderMode(val), nil
-	default:
-		return "", fmt.Errorf("invalid MCP_OAUTH_PROVIDER %q: use builtin or external", raw)
-	}
-}
-
-func clampInt64(v, minVal, maxVal int64) int64 {
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
-}
-
-func validateOptionalHTTPURL(raw, label string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", nil
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || u.Host == "" {
-		return "", fmt.Errorf("%s is not a valid URL: %s", label, trimmed)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("%s must use http:// or https://", label)
-	}
-	return strings.TrimRight(trimmed, "/"), nil
-}
-
-func splitCSV(raw string) []string {
-	if strings.TrimSpace(raw) == "" {
-		return make([]string, 0)
-	}
-	seen := make(map[string]bool)
-	out := make([]string, 0)
-	for _, p := range strings.Split(raw, ",") {
-		v := strings.TrimSpace(p)
-		if v == "" || seen[v] {
-			continue
-		}
-		seen[v] = true
-		out = append(out, v)
-	}
-	return out
-}
-
-func parseScopes(raw string) []string {
-	fields := strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n'
-	})
-	seen := make(map[string]bool)
-	out := make([]string, 0)
-	for _, f := range fields {
-		v := strings.TrimSpace(f)
-		if v == "" || seen[v] {
-			continue
-		}
-		seen[v] = true
-		out = append(out, v)
-	}
-	return out
-}
-
-func clampInt(v, minVal, maxVal int) int {
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
 }
 
 // LoadOrBootstrap loads configuration from explicitEnvPath (or cwd/.env),
@@ -491,17 +266,6 @@ func LoadOrBootstrap(cwd, explicitEnvPath string, opts Options) (*Store, bool, e
 		readOnly:      readOnly,
 		disabledTools: disabled,
 	}, bootstrapped, nil
-}
-
-func sortedKeys(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k, v := range m {
-		if v {
-			out = append(out, k)
-		}
-	}
-	slices.Sort(out)
-	return out
 }
 
 // Subscribe registers a callback fired whenever config changes.
