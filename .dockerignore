@@ -1,0 +1,12 @@
+.git/
+node_modules/
+web/node_modules/
+web/dist/
+.env
+.env.*
+!.env.example
+.mcp-backups/
+.mcp-trash/
+dist/
+*.log
+tests/

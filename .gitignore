@@ -1,0 +1,13 @@
+node_modules/
+web/node_modules/
+web/dist/
+.env
+.env.*
+!.env.example
+.mcp-backups/
+.mcp-trash/
+.mcp-oauth/
+dist/
+*.log
+/bridgemcp
+/bridgemcp.exe
