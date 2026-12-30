@@ -54,8 +54,8 @@ func (s *Server) RegisterClient(req RegisterClientRequest, dynamic bool) (*Clien
 	if clientName == "" {
 		clientName = "MCP Client"
 	}
-	if len(clientName) > 80 {
-		clientName = clientName[:80]
+	if runes := []rune(clientName); len(runes) > 80 {
+		clientName = string(runes[:80])
 	}
 
 	snap := s.cfg.Snapshot()

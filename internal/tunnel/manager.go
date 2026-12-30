@@ -28,6 +28,7 @@ type Status struct {
 type Manager struct {
 	mu               sync.Mutex
 	available        bool
+	starting         bool
 	cmd              *exec.Cmd
 	publicURL        string
 	hostname         string
@@ -69,14 +70,27 @@ func (m *Manager) Start(ctx context.Context, localURL string, timeout time.Durat
 	m.mu.Lock()
 	avail := m.available
 	alreadyReady := m.cmd != nil && m.publicURL != ""
-	m.mu.Unlock()
-
 	if !avail {
+		m.mu.Unlock()
 		return m.Status(), errors.New("cloudflared is not installed on this machine")
 	}
 	if alreadyReady {
+		m.mu.Unlock()
 		return m.Status(), nil
 	}
+	if m.starting {
+		m.mu.Unlock()
+		return m.Status(), errors.New("tunnel startup already in progress")
+	}
+	m.starting = true
+	m.mu.Unlock()
+
+	defer func() {
+		m.mu.Lock()
+		m.starting = false
+		m.mu.Unlock()
+	}()
+
 	if timeout <= 0 {
 		timeout = 25 * time.Second
 	}

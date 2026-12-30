@@ -44,14 +44,31 @@ func isWithinDir(target, base string) bool {
 	return rel == "." || (!strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel))
 }
 
+func copySymlink(src, dest string) error {
+	linkTarget, err := os.Readlink(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	return os.Symlink(linkTarget, dest)
+}
+
 func moveEntry(src, dest string) error {
 	if err := os.Rename(src, dest); err == nil {
 		return nil
 	}
-	// Cross-device fallback for files and directories.
+	// Cross-device fallback for files, symlinks, and directories.
 	info, err := os.Lstat(src)
 	if err != nil {
 		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		if err := copySymlink(src, dest); err != nil {
+			return err
+		}
+		return os.Remove(src)
 	}
 	if !info.IsDir() {
 		if err := copyFile(src, dest, info.Mode()); err != nil {
@@ -68,6 +85,9 @@ func moveEntry(src, dest string) error {
 			return err
 		}
 		target := filepath.Join(dest, rel)
+		if d.Type()&os.ModeSymlink != 0 {
+			return copySymlink(p, target)
+		}
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}

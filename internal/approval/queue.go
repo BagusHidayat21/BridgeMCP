@@ -68,10 +68,11 @@ func (e *pendingEntry) resolve(o Outcome) {
 
 func sanitizeText(s string) string {
 	redacted := security.RedactSecrets(s)
-	if len(redacted) <= maxPreviewChars {
+	runes := []rune(redacted)
+	if len(runes) <= maxPreviewChars {
 		return redacted
 	}
-	return fmt.Sprintf("%s\n... (+%d chars truncated)", redacted[:maxPreviewChars], len(redacted)-maxPreviewChars)
+	return fmt.Sprintf("%s\n... (+%d chars truncated)", string(runes[:maxPreviewChars]), len(runes)-maxPreviewChars)
 }
 
 func sanitizePreview(p Preview) Preview {
@@ -191,8 +192,8 @@ func (m *Manager) Request(ctx context.Context, input RequestInput) Outcome {
 
 	now := time.Now().UTC()
 	summary := security.RedactSecrets(input.Summary)
-	if len(summary) > 200 {
-		summary = summary[:200]
+	if runes := []rune(summary); len(runes) > 200 {
+		summary = string(runes[:200])
 	}
 
 	item := Pending{

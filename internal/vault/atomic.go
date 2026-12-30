@@ -25,8 +25,16 @@ func AtomicWrite(targetPath string, content []byte) error {
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return err
 	}
+	perm := os.FileMode(0o644)
+	if info, err := os.Stat(targetPath); err == nil {
+		perm = info.Mode().Perm()
+	}
 	tmp := fmt.Sprintf("%s.mcp-tmp-%d-%s", targetPath, os.Getpid(), RandomHex(3))
-	if err := os.WriteFile(tmp, content, 0o644); err != nil {
+	if err := os.WriteFile(tmp, content, perm); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, perm); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, targetPath); err != nil {
