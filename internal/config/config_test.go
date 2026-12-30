@@ -31,8 +31,8 @@ func TestLoadOrBootstrapAndMutators(t *testing.T) {
 	if len(snap.AuthToken) != 64 {
 		t.Fatalf("expected 64-char token, got %d", len(snap.AuthToken))
 	}
-	if snap.Approvals.Enabled {
-		t.Fatalf("expected MCP_REQUIRE_APPROVAL default false")
+	if !snap.Approvals.Enabled {
+		t.Fatalf("expected MCP_REQUIRE_APPROVAL default true")
 	}
 
 	// Subscribe notification check (must not deadlock calling Snapshot inside callback)

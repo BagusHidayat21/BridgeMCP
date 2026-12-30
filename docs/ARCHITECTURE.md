@@ -43,7 +43,7 @@ BridgeMCP/
 │   │   ├── httpguard.go             # Host/Origin/loopback/CSRF guards (IPv4 & IPv6 ::1)
 │   │   ├── pathguard.go             # Symlink-safe workspace sandbox & sensitive file denylist
 │   │   ├── execguard.go             # No-shell allowlisted runner, flag guards, semaphore & WaitDelay
-│   │   └── redact.go                # Regex secret redaction (API tokens, bmcp_*, JWTs, DB URIs)
+│   │   └── redact.go                # Regex secret redaction (API tokens, bmcp_*, 64-char hex, JWTs, DB URIs)
 │   ├── oauthserver/
 │   │   ├── types.go                 # Client, RefreshSession, PendingAuth, AuthCode & snapshot models
 │   │   ├── validation.go            # Redirect URI, RFC 8252 loopback match, PKCE S256 & owner secret
@@ -120,4 +120,4 @@ BridgeMCP/
 5. **Backups and trash**
    - `edit_file` and `write_file` snapshot existing file contents into `.mcp-backups/` with `.meta.json` sidecars before atomic replacement (preserving original file permissions).
    - `delete_to_trash` moves entries into `.mcp-trash/` with `meta.json` and supports symlink-preserving cross-device copy+remove fallback.
-   - Backup previews bound reads to 10 MiB and redact common token, `bmcp_*`, JWT, and database URI patterns before returning text to the UI.
+   - Backup previews bound reads to 10 MiB and redact common token, `bmcp_*`, 64-char hex, JWT, and database URI patterns before returning text to the UI.

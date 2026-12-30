@@ -143,7 +143,9 @@ func TestMCPEndToEndToolsAndGuards(t *testing.T) {
 		t.Fatalf("unexpected read_file text: %s", txt)
 	}
 
-	// write_file + edit_file + delete_to_trash
+	// write_file + edit_file + delete_to_trash (disable default HITL temporarily)
+	hitlOff := false
+	_, _ = cfg.UpdateApproval(&hitlOff, nil)
 	_, wRes := doMCP(t, srv.URL, tok, map[string]any{
 		"jsonrpc": "2.0", "id": 4, "method": "tools/call",
 		"params": map[string]any{"name": "write_file", "arguments": map[string]any{"path": "tmp.txt", "content": "alpha beta"}},

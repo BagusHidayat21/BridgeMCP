@@ -9,7 +9,7 @@ RUN pnpm build
 
 FROM golang:1.24-alpine AS go-builder
 
-ARG VERSION=1.0.0
+ARG VERSION=0.2.0
 ARG COMMIT=docker
 ARG BUILD_DATE=unknown
 

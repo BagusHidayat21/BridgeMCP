@@ -2,11 +2,24 @@
 
 All notable changes to **BridgeMCP** will be documented in this file.
 
-The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
+The format is based on Keep a Changelog, and this project adheres to Semantic Versioning (`0.x` pre-1.0 development series).
 
 ---
 
-## [1.0.0] - 2026-12-30
+## [0.2.0] - 2026-12-31
+
+### Changed
+- **Breaking:** the bundled `docker-compose.yml` now starts in Read-Only mode (`MCP_READ_ONLY=true`) because the local console is loopback-only and cannot answer HITL prompts over standard Docker port mappings. Set `MCP_READ_ONLY=false` and `MCP_REQUIRE_APPROVAL=false` to allow unattended writes for trusted clients.
+- `MCP_REQUIRE_APPROVAL` now defaults to `true` for safer out-of-the-box local usage.
+
+### Security
+- Expanded secret redaction in `RedactSecrets` to also mask `bmcp_cli_*` client secrets and 64-character hex tokens.
+
+### Documentation
+- Merged the full user guide and reference into `README.md` and `README.id.md` with per-OS installation steps and refreshed English & Indonesian console screenshots.
+- Added adaptive light/dark architectural hero banners (`docs/assets/banner-light.svg`, `docs/assets/banner-dark.svg`) and updated README header branding and release/CI badges.
+
+## [0.1.0] - 2026-12-30
 
 ### Added
 - **All-in-One Go 1.24+ Runtime:** Single-binary Go runtime (`cmd/bridgemcp`, `internal/*`) with an embedded React 19 + Vite + Tailwind v4 console (`web/embed.go`), native system tray (`fyne.io/systray`), headless mode (`--headless`), and injection-safe OS-native notifications, dialogs, and folder pickers for Linux, macOS, and Windows.

@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" fill="none">
+  <defs>
+    <pattern id="grid-light" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#18181B" fill-opacity="0.075" />
+    </pattern>
+    <radialGradient id="glow-light" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#EA580C" stop-opacity="0.14" />
+      <stop offset="55%" stop-color="#EA580C" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#EA580C" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="hub-bg-light" x1="378" y1="68" x2="822" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFF7ED" />
+    </linearGradient>
+    <linearGradient id="stream-left-light" x1="236" y1="155" x2="378" y2="155" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A1A1AA" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#EA580C" stop-opacity="0.75" />
+    </linearGradient>
+    <linearGradient id="stream-right-light" x1="822" y1="155" x2="964" y2="155" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA580C" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#A1A1AA" stop-opacity="0.45" />
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="#FAFAFA" stroke="#E4E4E7" stroke-width="1.5" />
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#grid-light)" />
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#glow-light)" />
+
+  <!-- Top Telemetry Strip -->
+  <text x="36" y="34" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="1.8" fill="#71717A">
+    MODEL CONTEXT PROTOCOL · STREAMABLE HTTP
+  </text>
+  <text x="1164" y="34" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="1.8" fill="#71717A">
+    LOCAL-FIRST · ZERO RELAY · MIT
+  </text>
+
+  <!-- Column Headers -->
+  <text x="140" y="61" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1.8" fill="#A1A1AA">
+    AI CLIENTS
+  </text>
+  <text x="1060" y="61" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="1.8" fill="#A1A1AA">
+    LOCAL MACHINE
+  </text>
+
+  <!-- Left Converging Bridge Paths -->
+  <path d="M 236 89 C 296 89, 310 155, 378 155" stroke="url(#stream-left-light)" stroke-width="1.6" />
+  <path d="M 236 133 C 296 133, 312 155, 378 155" stroke="url(#stream-left-light)" stroke-width="1.6" />
+  <path d="M 236 177 C 296 177, 312 155, 378 155" stroke="url(#stream-left-light)" stroke-width="1.6" />
+  <path d="M 236 221 C 296 221, 310 155, 378 155" stroke="url(#stream-left-light)" stroke-width="1.6" />
+
+  <!-- Right Fanning Bridge Paths -->
+  <path d="M 822 155 C 890 155, 904 89, 964 89" stroke="url(#stream-right-light)" stroke-width="1.6" />
+  <path d="M 822 155 C 888 155, 904 133, 964 133" stroke="url(#stream-right-light)" stroke-width="1.6" />
+  <path d="M 822 155 C 888 155, 904 177, 964 177" stroke="url(#stream-right-light)" stroke-width="1.6" />
+  <path d="M 822 155 C 890 155, 904 221, 964 221" stroke="url(#stream-right-light)" stroke-width="1.6" />
+
+  <!-- Hub Connector Anchor Dots -->
+  <circle cx="378" cy="155" r="4.5" fill="#EA580C" />
+  <circle cx="378" cy="155" r="8" fill="#EA580C" fill-opacity="0.18" />
+  <circle cx="822" cy="155" r="4.5" fill="#EA580C" />
+  <circle cx="822" cy="155" r="8" fill="#EA580C" fill-opacity="0.18" />
+
+  <!-- Left AI Client Pills -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#18181B">
+    <rect x="44" y="72" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="62" cy="89" r="3.5" fill="#EA580C" />
+    <text x="75" y="93.5">Claude</text>
+    <text x="222" y="93" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">Web &amp; Code</text>
+
+    <rect x="44" y="116" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="62" cy="133" r="3.5" fill="#18181B" />
+    <text x="75" y="137.5">ChatGPT</text>
+    <text x="222" y="137" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">Remote MCP</text>
+
+    <rect x="44" y="160" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="62" cy="177" r="3.5" fill="#2563EB" />
+    <text x="75" y="181.5">Gemini</text>
+    <text x="222" y="181" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">OAuth 2.1</text>
+
+    <rect x="44" y="204" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="62" cy="221" r="3.5" fill="#71717A" />
+    <text x="75" y="225.5">Cursor · VS Code</text>
+    <text x="222" y="225" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">Local</text>
+  </g>
+
+  <!-- Right Local Capability Pills -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#18181B">
+    <rect x="964" y="72" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="982" cy="89" r="3.5" fill="#EA580C" />
+    <text x="995" y="93.5">Workspaces</text>
+    <text x="1142" y="93" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">Sandbox</text>
+
+    <rect x="964" y="116" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="982" cy="133" r="3.5" fill="#10B981" />
+    <text x="995" y="137.5">HITL Approval</text>
+    <text x="1142" y="137" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">Live Gate</text>
+
+    <rect x="964" y="160" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="982" cy="177" r="3.5" fill="#F59E0B" />
+    <text x="995" y="181.5">Recovery Vault</text>
+    <text x="1142" y="181" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">1-Click</text>
+
+    <rect x="964" y="204" width="192" height="34" rx="10" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1.2" />
+    <circle cx="982" cy="221" r="3.5" fill="#2563EB" />
+    <text x="995" y="225.5">Safe Exec</text>
+    <text x="1142" y="225" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="500" fill="#71717A">No Shell</text>
+  </g>
+
+  <!-- Protocol Micro-Labels -->
+  <text x="307" y="248" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.8" fill="#71717A">
+    HTTPS · OAUTH 2.1
+  </text>
+  <text x="893" y="248" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" letter-spacing="0.8" fill="#71717A">
+    127.0.0.1 · GUARDED
+  </text>
+
+  <!-- Center Brand Hub -->
+  <rect x="378" y="68" width="444" height="174" rx="18" fill="url(#hub-bg-light)" stroke="#FED7AA" stroke-width="1.5" />
+
+  <!-- Brand Mark (3x3 node bridge icon) -->
+  <g transform="translate(422, 102) scale(0.72)">
+    <rect width="100" height="100" rx="22" fill="#EA580C" />
+    <rect x="22" y="45.5" width="56" height="9" rx="4.5" fill="#FFFFFF" />
+    <circle cx="22" cy="22" r="9.25" fill="#FFFFFF" />
+    <circle cx="50" cy="22" r="9.25" fill="#FFFFFF" fill-opacity="0.34" />
+    <circle cx="78" cy="22" r="9.25" fill="#FFFFFF" />
+    <circle cx="22" cy="50" r="9.25" fill="#FFFFFF" />
+    <circle cx="50" cy="50" r="9.25" fill="#FFFFFF" />
+    <circle cx="78" cy="50" r="9.25" fill="#FFFFFF" />
+    <circle cx="22" cy="78" r="9.25" fill="#FFFFFF" />
+    <circle cx="50" cy="78" r="9.25" fill="#FFFFFF" fill-opacity="0.34" />
+    <circle cx="78" cy="78" r="9.25" fill="#FFFFFF" />
+  </g>
+
+  <!-- Wordmark -->
+  <text x="512" y="154" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="-1.6" fill="#09090B">
+    Bridge<tspan fill="#EA580C">MCP</tspan>
+  </text>
+
+  <!-- Hub Tagline -->
+  <text x="600" y="212" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#52525B">
+    Self-Hosted Web-to-Local MCP Connector
+  </text>
+
+  <!-- Bottom Spec Strip -->
+  <line x1="36" y1="276" x2="1164" y2="276" stroke="#E4E4E7" stroke-width="1" />
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1.2" fill="#52525B">
+    <text x="175" y="308" text-anchor="middle">SINGLE GO BINARY (~9 MB)</text>
+    <circle cx="322" cy="304" r="2.5" fill="#EA580C" />
+    <text x="466" y="308" text-anchor="middle">~10.7 MB RAM · ZERO ELECTRON</text>
+    <circle cx="614" cy="304" r="2.5" fill="#EA580C" />
+    <text x="756" y="308" text-anchor="middle">BUILT-IN OAUTH 2.1 + PKCE</text>
+    <circle cx="898" cy="304" r="2.5" fill="#EA580C" />
+    <text x="1034" y="308" text-anchor="middle">WIN · MACOS · LINUX · DOCKER</text>
+  </g>
+</svg>

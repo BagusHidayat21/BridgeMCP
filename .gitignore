@@ -11,3 +11,4 @@ dist/
 *.log
 /bridgemcp
 /bridgemcp.exe
+scripts/capture-screenshots.ts

@@ -57,9 +57,10 @@ func TestResolveSafePathAndDenylist(t *testing.T) {
 }
 
 func TestRedactSecretsAndExecGuard(t *testing.T) {
-	raw := "ghp_1234567890abcdefghij postgres://user:pass@localhost/db Bearer abcdefghijklmnopqrstuvwxyz123456"
+	hex64 := strings.Repeat("a1b2c3d4", 8)
+	raw := "ghp_1234567890abcdefghij bmcp_cli_0123456789abcdef0123456789abcdef " + hex64 + " postgres://user:pass@localhost/db Bearer abcdefghijklmnopqrstuvwxyz123456"
 	red := RedactSecrets(raw)
-	if strings.Contains(red, "ghp_") || strings.Contains(red, ":pass@") || strings.Contains(red, "abcdefghijklmnopqrstuvwxyz") {
+	if strings.Contains(red, "ghp_") || strings.Contains(red, "bmcp_cli_") || strings.Contains(red, hex64) || strings.Contains(red, ":pass@") || strings.Contains(red, "abcdefghijklmnopqrstuvwxyz") {
 		t.Fatalf("secrets were not redacted: %s", red)
 	}
 	if _, err := SafeRunCommand(context.Background(), "sh", []string{"-c", "echo hi"}, t.TempDir(), 5000); err == nil {

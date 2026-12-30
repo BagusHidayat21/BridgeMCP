@@ -180,7 +180,7 @@ func LoadOrBootstrap(cwd, explicitEnvPath string, opts Options) (*Store, bool, e
 		allowedHosts[h] = true
 	}
 
-	reqApproval := strings.EqualFold(get("MCP_REQUIRE_APPROVAL", "false"), "true")
+	reqApproval := strings.EqualFold(get("MCP_REQUIRE_APPROVAL", "true"), "true")
 	timeoutMs := 60000
 	if raw := get("MCP_APPROVAL_TIMEOUT_MS", "60000"); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {

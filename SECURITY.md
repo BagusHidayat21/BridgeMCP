@@ -31,9 +31,9 @@ BridgeMCP enforces defense-in-depth across four layers:
    - `.env` persistence serializes writes, strips newline/NUL characters to prevent injection, and writes atomically with mode `0600`.
    - Destructive file removal is replaced by recoverable `delete_to_trash` (`.mcp-trash/`), and overwrites snapshot previous contents to `.mcp-backups/` while preserving existing file permissions.
 4. **Command Execution, OS Helpers & Human-in-the-Loop**
-   - `run_command` executes allowlisted binaries directly via `exec.CommandContext` (no shell), blocks dangerous flags (`git -c/--config-env/--upload-pack/--exec`, `node -e/-p/-r/--import/--loader`), isolates environment variables via an allowlist, enforces concurrency/timeout/`WaitDelay`/output limits, and redacts tokens, `bmcp_*` secrets, JWTs, and database URIs.
+   - `run_command` executes allowlisted binaries directly via `exec.CommandContext` (no shell), blocks dangerous flags (`git -c/--config-env/--upload-pack/--exec`, `node -e/-p/-r/--import/--loader`), isolates environment variables via an allowlist, enforces concurrency/timeout/`WaitDelay`/output limits, and redacts tokens, `bmcp_*` secrets, 64-character hex tokens, JWTs, and database URIs.
    - Native OS notifications and dialogs pass parameters via environment variables (Windows) or `on run argv` (macOS) rather than string interpolation, with strict timeouts.
-   - Optional Read-Only Mode (`MCP_READ_ONLY=true`) and realtime Human-in-the-Loop approvals (`MCP_REQUIRE_APPROVAL=true`) add explicit user control over all mutating tools.
+   - Human-in-the-Loop approval is on by default (`MCP_REQUIRE_APPROVAL=true`) for all mutating tools, and Read-Only Mode (`MCP_READ_ONLY=true`) blocks them entirely. The bundled Docker Compose file starts in Read-Only Mode.
 
 ## Reporting a Vulnerability
 
