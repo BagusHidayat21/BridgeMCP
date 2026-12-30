@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { ConnectionStatus } from "../hooks/useBridgeRealtime.ts";
 import type { BridgeState, NavTab } from "../types.ts";
-import { BTN_GHOST_DANGER, BTN_SECONDARY, Switch } from "./ui.tsx";
+import { BTN_GHOST_DANGER_SM, BTN_SECONDARY_SM, Switch } from "./ui.tsx";
 
 export interface SidebarLabels {
   groupConsole: string;
@@ -30,6 +30,7 @@ export interface SidebarLabels {
   stopped: string;
   loopbackLabel: string;
   authLabel: string;
+  controlsLabel: string;
   readOnlyOn: string;
   hitlOn: string;
   selfTest: string;
@@ -274,7 +275,7 @@ export function Sidebar({
 
               <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
                 <div className="px-3 pb-0.5 text-[11px] font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                  {t.authLabel} &amp; Kontrol
+                  {t.authLabel} &amp; {t.controlsLabel}
                 </div>
 
                 <div className="h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141414] flex items-center justify-between gap-2">
@@ -316,7 +317,7 @@ export function Sidebar({
                       onSelfTest();
                     }}
                     disabled={status !== "live"}
-                    className={`${BTN_SECONDARY} !h-9 !px-3 !text-[12px] !rounded-lg`}
+                    className={BTN_SECONDARY_SM}
                   >
                     <Zap className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400 shrink-0" />
                     {t.selfTest}
@@ -328,7 +329,7 @@ export function Sidebar({
                       onStopClick();
                     }}
                     disabled={status !== "live"}
-                    className={`${BTN_GHOST_DANGER} !h-9 !px-3 !text-[12px] !rounded-lg`}
+                    className={BTN_GHOST_DANGER_SM}
                   >
                     <Power className="w-3.5 h-3.5 shrink-0" />
                     {t.stopServer}

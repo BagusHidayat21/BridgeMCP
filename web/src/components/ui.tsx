@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
-import type { AuditEntry } from "../types.ts";
 
 export const CARD =
   "bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 shadow-[0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-none rounded-2xl";
@@ -11,36 +10,20 @@ export const INPUT =
 export const BTN_PRIMARY =
   "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-[13px] font-medium whitespace-nowrap bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-600 active:scale-[0.99] text-white transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
 
+export const BTN_PRIMARY_SM =
+  "inline-flex items-center justify-center gap-1.5 h-8.5 px-3 rounded-lg text-[12px] font-medium whitespace-nowrap bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-600 active:scale-[0.99] text-white transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
+
 export const BTN_SECONDARY =
   "inline-flex items-center justify-center gap-2 h-10 px-3.5 rounded-xl text-[13px] font-medium whitespace-nowrap bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 active:scale-[0.99] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
+
+export const BTN_SECONDARY_SM =
+  "inline-flex items-center justify-center gap-1.5 h-8.5 px-3 rounded-lg text-[12px] font-medium whitespace-nowrap bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 active:scale-[0.99] border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
 
 export const BTN_GHOST_DANGER =
   "inline-flex items-center justify-center gap-2 h-10 px-3.5 rounded-xl text-[13px] font-medium whitespace-nowrap bg-white dark:bg-neutral-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-neutral-200 dark:border-neutral-800 hover:border-rose-200 dark:hover:border-rose-800/70 text-neutral-600 dark:text-neutral-300 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
 
-export function formatUptime(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
-  if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
-  return `${s}s`;
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-export function accessTagStyle(access: "read" | "write" | "exec"): string {
-  if (access === "exec") {
-    return "bg-rose-50/80 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200/70 dark:border-rose-800/60";
-  }
-  if (access === "write") {
-    return "bg-amber-50/80 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60";
-  }
-  return "bg-neutral-100/90 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 border-neutral-200/70 dark:border-neutral-700/70";
-}
+export const BTN_GHOST_DANGER_SM =
+  "inline-flex items-center justify-center gap-1.5 h-8.5 px-3 rounded-lg text-[12px] font-medium whitespace-nowrap bg-white dark:bg-neutral-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-neutral-200 dark:border-neutral-800 hover:border-rose-200 dark:hover:border-rose-800/70 text-neutral-600 dark:text-neutral-300 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-40 disabled:pointer-events-none";
 
 export function InfoTip({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
@@ -202,7 +185,6 @@ export function Switch({
       : tone === "amber"
         ? "bg-amber-500"
         : "bg-orange-600 dark:bg-orange-500";
-  const thumbBg = "bg-white";
 
   return (
     <button
@@ -216,181 +198,10 @@ export function Switch({
       }`}
     >
       <span
-        className={`inline-block h-3.5 w-3.5 rounded-full ${thumbBg} shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform duration-150 ${
+        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-transform duration-150 ${
           checked ? "translate-x-[18px]" : "translate-x-[3px]"
         }`}
       />
     </button>
-  );
-}
-
-export interface AuditTableLabels {
-  time: string;
-  event: string;
-  method: string;
-  status: string;
-  detail: string;
-  latency: string;
-}
-
-export function AuditTable({
-  entries,
-  emptyText,
-  labels,
-  showDetail = false,
-  compact = false,
-  stickyHeader = false,
-}: {
-  entries: AuditEntry[];
-  emptyText: string;
-  labels: AuditTableLabels;
-  showDetail?: boolean;
-  compact?: boolean;
-  stickyHeader?: boolean;
-}) {
-  if (entries.length === 0) {
-    return (
-      <div className="text-[13px] text-neutral-400 dark:text-neutral-500 py-10 text-center">
-        {emptyText}
-      </div>
-    );
-  }
-  return (
-    <>
-      {/* Mobile stacked rows */}
-      <div className="md:hidden divide-y divide-neutral-100 dark:divide-neutral-800/70">
-        {entries.map((a) => {
-          const dotColor = !a.status
-            ? "bg-neutral-300 dark:bg-neutral-600"
-            : a.status >= 500
-              ? "bg-rose-500"
-              : a.status >= 400
-                ? "bg-amber-500"
-                : "bg-emerald-500";
-          const secondary = a.rpcMethod || a.method;
-          return (
-            <div key={a.id} className="px-4 py-3 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-[12px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
-                    {a.event}
-                  </span>
-                  {a.status && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px] text-neutral-700 dark:text-neutral-300 tabular-nums shrink-0">
-                      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                      {a.status}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 font-mono text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums shrink-0">
-                  <span>{a.ts.slice(11, 19)}</span>
-                  {a.durationMs !== undefined && <span>{a.durationMs}ms</span>}
-                </div>
-              </div>
-              {!compact && (secondary || (showDetail && a.detail)) && (
-                <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 space-y-0.5">
-                  {secondary && <div className="truncate">{secondary}</div>}
-                  {showDetail && a.detail && (
-                    <div className="line-clamp-2 break-all text-neutral-400 dark:text-neutral-500">
-                      {a.detail}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-[12px] border-collapse">
-          <thead
-            className={
-              stickyHeader
-                ? "sticky top-0 z-10 bg-neutral-50 dark:bg-[#171717]"
-                : undefined
-            }
-          >
-            <tr className="border-b border-neutral-200 dark:border-[#262626] bg-neutral-50 dark:bg-[#171717] text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-              <th className={`${compact ? "py-2 px-4" : "py-2.5 px-4"} text-left font-medium`}>
-                {labels.time}
-              </th>
-              <th className={`${compact ? "py-2 px-2.5" : "py-2.5 px-3"} text-left font-medium`}>
-                {labels.event}
-              </th>
-              {!compact && (
-                <th className="py-2.5 px-3 text-left font-medium">{labels.method}</th>
-              )}
-              <th className={`${compact ? "py-2 px-2.5" : "py-2.5 px-3"} text-left font-medium`}>
-                {labels.status}
-              </th>
-              {showDetail && (
-                <th className="py-2.5 px-3 text-left font-medium">{labels.detail}</th>
-              )}
-              <th className={`${compact ? "py-2 px-4" : "py-2.5 px-4"} text-right font-medium`}>
-                {labels.latency}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/70">
-            {entries.map((a) => {
-              const dotColor = !a.status
-                ? "bg-neutral-300 dark:bg-neutral-600"
-                : a.status >= 500
-                  ? "bg-rose-500"
-                  : a.status >= 400
-                    ? "bg-amber-500"
-                    : "bg-emerald-500";
-              return (
-                <tr
-                  key={a.id}
-                  className="hover:bg-neutral-50 dark:hover:bg-[#1F1F1F] transition-colors"
-                >
-                  <td
-                    className={`${compact ? "py-2 px-4" : "py-2.5 px-4"} font-mono text-neutral-400 dark:text-neutral-500 whitespace-nowrap tabular-nums`}
-                  >
-                    {a.ts.slice(11, 19)}
-                  </td>
-                  <td
-                    className={`${compact ? "py-2 px-2.5" : "py-2.5 px-3"} font-mono text-neutral-800 dark:text-neutral-200 whitespace-nowrap`}
-                  >
-                    {a.event}
-                  </td>
-                  {!compact && (
-                    <td className="py-2.5 px-3 font-mono text-neutral-500 dark:text-neutral-400 truncate max-w-44">
-                      {a.rpcMethod || a.method || "—"}
-                    </td>
-                  )}
-                  <td className={`${compact ? "py-2 px-2.5" : "py-2.5 px-3"} whitespace-nowrap`}>
-                    {a.status ? (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-neutral-700 dark:text-neutral-300 tabular-nums">
-                        <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                        {a.status}
-                      </span>
-                    ) : (
-                      <span className="text-neutral-300 dark:text-neutral-700">—</span>
-                    )}
-                  </td>
-                  {showDetail && (
-                    <td
-                      title={a.detail ?? ""}
-                      className="py-2.5 px-3 font-mono text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-72"
-                    >
-                      {a.detail || "—"}
-                    </td>
-                  )}
-                  <td
-                    className={`${compact ? "py-2 px-4" : "py-2.5 px-4"} text-right font-mono text-neutral-400 dark:text-neutral-500 whitespace-nowrap tabular-nums`}
-                  >
-                    {a.durationMs !== undefined ? `${a.durationMs} ms` : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
   );
 }

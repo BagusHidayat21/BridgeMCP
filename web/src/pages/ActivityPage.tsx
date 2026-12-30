@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { AuditEntry } from "../types.ts";
-import { AuditTable, type AuditTableLabels, CARD, PageHeader } from "../components/ui.tsx";
+import { AuditTable, type AuditTableLabels } from "../components/AuditTable.tsx";
+import { CARD, PageHeader } from "../components/ui.tsx";
 
 export type AuditFilter = "all" | "mcp" | "blocked" | "system";
 

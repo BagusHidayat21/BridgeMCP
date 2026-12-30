@@ -10,9 +10,8 @@ import {
 import type { ConnectionStatus } from "../hooks/useBridgeRealtime.ts";
 import { ACCESS_LABELS, TOOL_SUMMARIES } from "../i18n.ts";
 import type { BridgeState, Lang, NavTab } from "../types.ts";
+import { AuditTable, type AuditTableLabels } from "../components/AuditTable.tsx";
 import {
-  AuditTable,
-  type AuditTableLabels,
   BTN_GHOST_DANGER,
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -21,9 +20,8 @@ import {
   MetricBlock,
   PageHeader,
   Switch,
-  accessTagStyle,
-  formatUptime,
 } from "../components/ui.tsx";
+import { accessTagStyle, formatUptime } from "../utils/format.ts";
 
 export interface OverviewLabels {
   navOverview: string;
@@ -36,6 +34,7 @@ export interface OverviewLabels {
   starting: string;
   stopTunnel: string;
   startTunnel: string;
+  connectChangeAccess: string;
   statUptime: string;
   statCalls: string;
   statBlocked: string;
@@ -127,23 +126,34 @@ export function OverviewPage({
               )}
               <span>{copiedEndpoint ? t.copied : `${t.copy} URL`}</span>
             </button>
-            <button
-              type="button"
-              onClick={onToggleTunnel}
-              disabled={!state?.tunnel.available || tunnelBusy}
-              className={state?.tunnel.running ? BTN_GHOST_DANGER : BTN_SECONDARY}
-            >
-              <Globe className="w-4 h-4 shrink-0" />
-              <span>
-                {tunnelBusy
-                  ? state?.tunnel.running
-                    ? t.stopping
-                    : t.starting
-                  : state?.tunnel.running
-                    ? t.stopTunnel
-                    : t.startTunnel}
-              </span>
-            </button>
+            {isPublic && !state?.tunnel.running ? (
+              <button
+                type="button"
+                onClick={() => onNavigate("connect")}
+                className={BTN_SECONDARY}
+              >
+                <Globe className="w-4 h-4 shrink-0" />
+                <span>{t.connectChangeAccess}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onToggleTunnel}
+                disabled={!state?.tunnel.available || tunnelBusy}
+                className={state?.tunnel.running ? BTN_GHOST_DANGER : BTN_SECONDARY}
+              >
+                <Globe className="w-4 h-4 shrink-0" />
+                <span>
+                  {tunnelBusy
+                    ? state?.tunnel.running
+                      ? t.stopping
+                      : t.starting
+                    : state?.tunnel.running
+                      ? t.stopTunnel
+                      : t.startTunnel}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </section>
