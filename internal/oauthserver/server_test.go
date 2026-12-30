@@ -207,7 +207,7 @@ func TestFullOAuth21FlowSecurityAndMCP(t *testing.T) {
 	}
 	code := loc.Query().Get("code")
 
-	// 6. Bad PKCE verifier rejected
+	// 6. Bad PKCE verifier rejected and burns the authorization code immediately
 	badTokResp := doFormPost(t, srv.URL+"/oauth/token", url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {regResp.ClientID},
@@ -220,7 +220,50 @@ func TestFullOAuth21FlowSecurityAndMCP(t *testing.T) {
 	}
 	_ = badTokResp.Body.Close()
 
-	// 7. Valid token exchange
+	burnedResp := doFormPost(t, srv.URL+"/oauth/token", url.Values{
+		"grant_type":    {"authorization_code"},
+		"client_id":     {regResp.ClientID},
+		"code":          {code},
+		"redirect_uri":  {"http://127.0.0.1:9999/callback"},
+		"code_verifier": {verifier},
+	}, nil)
+	if burnedResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 because failed PKCE burns authorization code, got %d", burnedResp.StatusCode)
+	}
+	_ = burnedResp.Body.Close()
+
+	// 7. Obtain a fresh authorization code and perform valid token exchange
+	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/oauth/authorize?"+q.Encode(), nil)
+	req.Host = "127.0.0.1:3847"
+	resp, err = noRedir.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("second GET /oauth/authorize failed: %v %v", resp, err)
+	}
+	cookies2 := resp.Cookies()
+	_ = resp.Body.Close()
+	if len(cookies2) == 0 {
+		t.Fatalf("expected CSRF cookie on second authorize")
+	}
+	pending2 := oauthSrv.Snapshot().PendingAuthorizations
+	if len(pending2) != 1 {
+		t.Fatalf("expected 1 pending auth on second authorize, got %d", len(pending2))
+	}
+	consentResp2 := doFormPost(t, srv.URL+"/oauth/authorize", url.Values{
+		"request_id": {pending2[0].ID},
+		"csrf_token": {cookies2[0].Value},
+		"action":     {"approve"},
+		"secret":     {ownerToken},
+	}, cookies2)
+	if consentResp2.StatusCode != http.StatusFound {
+		t.Fatalf("expected 302 redirect after second consent, got %d", consentResp2.StatusCode)
+	}
+	loc2, _ := url.Parse(consentResp2.Header.Get("Location"))
+	_ = consentResp2.Body.Close()
+	code = loc2.Query().Get("code")
+	if code == "" {
+		t.Fatalf("expected fresh auth code in callback URL: %s", loc2.String())
+	}
+
 	tokResp := doFormPost(t, srv.URL+"/oauth/token", url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {regResp.ClientID},
