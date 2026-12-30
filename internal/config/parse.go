@@ -41,23 +41,11 @@ func parseOAuthProvider(raw, issuer, jwksURI string) (OAuthProviderMode, error) 
 }
 
 func clampInt64(v, minVal, maxVal int64) int64 {
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
+	return max(minVal, min(v, maxVal))
 }
 
 func clampInt(v, minVal, maxVal int) int {
-	if v < minVal {
-		return minVal
-	}
-	if v > maxVal {
-		return maxVal
-	}
-	return v
+	return max(minVal, min(v, maxVal))
 }
 
 func validateOptionalHTTPURL(raw, label string) (string, error) {

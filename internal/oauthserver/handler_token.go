@@ -13,21 +13,20 @@ import (
 func extractClientCredentials(r *http.Request) (clientID, clientSecret string, err *OAuthError) {
 	bodyID := strings.TrimSpace(r.PostFormValue("client_id"))
 	bodySecret := r.PostFormValue("client_secret")
-	auth := r.Header.Get("Authorization")
-	if strings.HasPrefix(auth, "Basic ") {
+	if encoded, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Basic "); ok {
 		if bodyID != "" || bodySecret != "" {
 			return "", "", &OAuthError{Status: 400, Code: "invalid_request", Description: "Client credentials must not be sent in both Authorization header and body"}
 		}
-		decoded, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(auth[6:]))
+		decoded, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
 		if decErr != nil {
 			return "", "", &OAuthError{Status: 401, Code: "invalid_client", Description: "Invalid Basic Authorization header"}
 		}
-		idx := strings.IndexByte(string(decoded), ':')
-		if idx < 0 {
+		rawUser, rawPass, hasSep := strings.Cut(string(decoded), ":")
+		if !hasSep {
 			return "", "", &OAuthError{Status: 401, Code: "invalid_client", Description: "Malformed Basic Authorization header"}
 		}
-		user, uErr := url.QueryUnescape(string(decoded[:idx]))
-		pass, pErr := url.QueryUnescape(string(decoded[idx+1:]))
+		user, uErr := url.QueryUnescape(rawUser)
+		pass, pErr := url.QueryUnescape(rawPass)
 		if uErr != nil || pErr != nil {
 			return "", "", &OAuthError{Status: 401, Code: "invalid_client", Description: "Invalid percent-encoding in Basic credentials"}
 		}

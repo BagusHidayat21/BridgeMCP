@@ -1,13 +1,14 @@
 package vault
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 )
@@ -189,8 +190,8 @@ func ListBackups(defaultRoot string) ([]BackupRecord, error) {
 		})
 	}
 
-	sort.Slice(records, func(i, j int) bool {
-		return records[i].CreatedAt > records[j].CreatedAt
+	slices.SortFunc(records, func(a, b BackupRecord) int {
+		return cmp.Compare(b.CreatedAt, a.CreatedAt)
 	})
 	return records, nil
 }

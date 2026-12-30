@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -222,8 +222,8 @@ func ListTrash(defaultRoot string) ([]TrashRecord, error) {
 		}
 	}
 
-	sort.Slice(records, func(i, j int) bool {
-		return records[i].DeletedAt > records[j].DeletedAt
+	slices.SortFunc(records, func(a, b TrashRecord) int {
+		return cmp.Compare(b.DeletedAt, a.DeletedAt)
 	})
 	return records, nil
 }

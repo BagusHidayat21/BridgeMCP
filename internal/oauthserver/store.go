@@ -1,11 +1,12 @@
 package oauthserver
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -194,7 +195,7 @@ func (s *Server) Snapshot() ServerSnapshot {
 			LastUsedAt:              c.LastUsedAt,
 		})
 	}
-	sort.Slice(clients, func(i, j int) bool { return clients[i].CreatedAt > clients[j].CreatedAt })
+	slices.SortFunc(clients, func(a, b ClientSummary) int { return cmp.Compare(b.CreatedAt, a.CreatedAt) })
 
 	latestByFamily := make(map[string]*RefreshSession)
 	for _, sess := range s.sessions {
@@ -218,7 +219,7 @@ func (s *Server) Snapshot() ServerSnapshot {
 			ExpiresAt:  time.Unix(sess.ExpiresAt, 0).UTC().Format(time.RFC3339),
 		})
 	}
-	sort.Slice(sessions, func(i, j int) bool { return sessions[i].CreatedAt > sessions[j].CreatedAt })
+	slices.SortFunc(sessions, func(a, b SessionSummary) int { return cmp.Compare(b.CreatedAt, a.CreatedAt) })
 
 	pending := make([]PendingAuthSummary, 0, len(s.pendingAuths))
 	for _, p := range s.pendingAuths {
@@ -226,7 +227,7 @@ func (s *Server) Snapshot() ServerSnapshot {
 			pending = append(pending, toPendingSummary(p))
 		}
 	}
-	sort.Slice(pending, func(i, j int) bool { return pending[i].CreatedAt < pending[j].CreatedAt })
+	slices.SortFunc(pending, func(a, b PendingAuthSummary) int { return cmp.Compare(a.CreatedAt, b.CreatedAt) })
 	s.mu.Unlock()
 
 	return ServerSnapshot{

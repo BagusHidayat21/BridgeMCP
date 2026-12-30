@@ -5,8 +5,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -34,14 +36,13 @@ func ParseEnvFile(path string) (map[string]string, bool, error) {
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		idx := strings.IndexByte(trimmed, '=')
-		if idx == -1 {
+		k, v, ok := strings.Cut(trimmed, "=")
+		if !ok {
 			continue
 		}
-		k := strings.TrimSpace(trimmed[:idx])
-		v := strings.TrimSpace(trimmed[idx+1:])
+		k = strings.TrimSpace(k)
 		if k != "" {
-			out[k] = v
+			out[k] = strings.TrimSpace(v)
 		}
 	}
 	return out, true, nil
@@ -66,11 +67,7 @@ func PersistEnvUpdates(envPath string, updates map[string]string) error {
 		lines = strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
 	}
 
-	remaining := make(map[string]string, len(updates))
-	for k, v := range updates {
-		remaining[k] = v
-	}
-
+	remaining := maps.Clone(updates)
 	next := make([]string, 0, len(lines)+len(remaining))
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -78,21 +75,21 @@ func PersistEnvUpdates(envPath string, updates map[string]string) error {
 			next = append(next, line)
 			continue
 		}
-		idx := strings.IndexByte(trimmed, '=')
-		if idx == -1 {
+		rawKey, _, ok := strings.Cut(trimmed, "=")
+		if !ok {
 			next = append(next, line)
 			continue
 		}
-		k := strings.TrimSpace(trimmed[:idx])
-		if val, ok := remaining[k]; ok {
+		k := strings.TrimSpace(rawKey)
+		if val, found := remaining[k]; found {
 			next = append(next, k+"="+val)
 			delete(remaining, k)
 		} else {
 			next = append(next, line)
 		}
 	}
-	for k, v := range remaining {
-		next = append(next, k+"="+v)
+	for _, k := range slices.Sorted(maps.Keys(remaining)) {
+		next = append(next, k+"="+remaining[k])
 	}
 	for len(next) > 0 && next[len(next)-1] == "" {
 		next = next[:len(next)-1]

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -167,12 +168,7 @@ func (m *Manager) ListPending() []Pending {
 func (m *Manager) remove(id string) {
 	m.mu.Lock()
 	delete(m.pending, id)
-	for i, existing := range m.order {
-		if existing == id {
-			m.order = append(m.order[:i], m.order[i+1:]...)
-			break
-		}
-	}
+	m.order = slices.DeleteFunc(m.order, func(existing string) bool { return existing == id })
 	m.mu.Unlock()
 }
 
@@ -182,13 +178,7 @@ func (m *Manager) Request(ctx context.Context, input RequestInput) Outcome {
 		return Outcome{Decision: "cancelled", Reason: "Client disconnected before approval"}
 	}
 
-	timeoutMs := input.TimeoutMs
-	if timeoutMs < 500 {
-		timeoutMs = 500
-	}
-	if timeoutMs > 300000 {
-		timeoutMs = 300000
-	}
+	timeoutMs := max(500, min(input.TimeoutMs, 300000))
 
 	now := time.Now().UTC()
 	summary := security.RedactSecrets(input.Summary)

@@ -98,10 +98,11 @@ func (s *Store) Record(event string, opts ...Option) Entry {
 		s.errorRequests++
 	}
 
-	s.entries = append([]Entry{entry}, s.entries...)
-	if len(s.entries) > s.maxEntries {
-		s.entries = s.entries[:s.maxEntries]
+	if len(s.entries) < s.maxEntries {
+		s.entries = append(s.entries, Entry{})
 	}
+	copy(s.entries[1:], s.entries[:len(s.entries)-1])
+	s.entries[0] = entry
 
 	cbs := make([]func(Entry), 0, len(s.listeners))
 	for _, fn := range s.listeners {
