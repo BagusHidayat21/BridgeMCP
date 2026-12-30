@@ -9,6 +9,18 @@ import (
 
 const maxRedirectURIsPerClient = 10
 
+func cloneClient(c *Client) *Client {
+	if c == nil {
+		return nil
+	}
+	cp := *c
+	cp.RedirectURIs = slices.Clone(c.RedirectURIs)
+	cp.GrantTypes = slices.Clone(c.GrantTypes)
+	cp.ResponseTypes = slices.Clone(c.ResponseTypes)
+	cp.Scopes = slices.Clone(c.Scopes)
+	return &cp
+}
+
 func (s *Server) RegisterClient(req RegisterClientRequest, dynamic bool) (*Client, string, *OAuthError) {
 	if len(req.RedirectURIs) == 0 {
 		return nil, "", &OAuthError{Status: 400, Code: "invalid_redirect_uri", Description: "At least one redirect_uri is required"}
@@ -92,13 +104,14 @@ func (s *Server) RegisterClient(req RegisterClientRequest, dynamic bool) (*Clien
 	}
 	s.clients[clientID] = client
 	err := s.persistLocked()
+	out := cloneClient(client)
 	s.mu.Unlock()
 	if err != nil {
 		return nil, "", &OAuthError{Status: 500, Code: "server_error", Description: "Failed to persist client"}
 	}
-	s.recordAudit("oauth_client_registered", 201, client.ClientName+" ("+client.ClientID+")")
+	s.recordAudit("oauth_client_registered", 201, out.ClientName+" ("+out.ClientID+")")
 	s.notify()
-	return client, rawSecret, nil
+	return out, rawSecret, nil
 }
 
 func (s *Server) evictDynamicClientIfFullLocked() {
@@ -185,8 +198,9 @@ func (s *Server) revokeByClientLocked(clientID string) {
 func (s *Server) GetClient(clientID string) (*Client, bool) {
 	s.mu.Lock()
 	c, ok := s.clients[clientID]
+	out := cloneClient(c)
 	s.mu.Unlock()
-	return c, ok
+	return out, ok
 }
 
 func (s *Server) authenticateClientLocked(clientID, clientSecret string) (*Client, *OAuthError) {

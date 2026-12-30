@@ -62,6 +62,7 @@ func (s *Server) issueTokensLocked(client *Client, familyID, issuer, resource, s
 	if familyID == "" {
 		familyID = "fam_" + randomHex(12)
 	}
+	prevLastUsed := client.LastUsedAt
 	s.sessions[refreshHash] = &RefreshSession{
 		TokenHash:       refreshHash,
 		FamilyID:        familyID,
@@ -79,6 +80,8 @@ func (s *Server) issueTokensLocked(client *Client, familyID, issuer, resource, s
 	client.LastUsedAt = now.UTC().Format(time.RFC3339)
 
 	if err := s.persistLocked(); err != nil {
+		delete(s.sessions, refreshHash)
+		client.LastUsedAt = prevLastUsed
 		return TokenResponse{}, err
 	}
 	return TokenResponse{
@@ -123,14 +126,17 @@ func (s *Server) ExchangeAuthCode(clientID, clientSecret, rawCode, redirectURI, 
 		return TokenResponse{}, &OAuthError{Status: 400, Code: "invalid_grant", Description: "Authorization code was issued to another client"}
 	}
 	if redirectURI != "" && redirectURI != ac.RedirectURI {
+		delete(s.authCodes, hash)
 		s.mu.Unlock()
 		return TokenResponse{}, &OAuthError{Status: 400, Code: "invalid_grant", Description: "redirect_uri mismatch"}
 	}
 	if resource != "" && trimSlash(resource) != trimSlash(ac.Resource) {
+		delete(s.authCodes, hash)
 		s.mu.Unlock()
 		return TokenResponse{}, &OAuthError{Status: 400, Code: "invalid_target", Description: "resource mismatch"}
 	}
 	if !VerifyPKCES256(codeVerifier, ac.CodeChallenge) {
+		delete(s.authCodes, hash)
 		s.mu.Unlock()
 		return TokenResponse{}, &OAuthError{Status: 400, Code: "invalid_grant", Description: "Invalid PKCE code_verifier"}
 	}
@@ -139,10 +145,13 @@ func (s *Server) ExchangeAuthCode(clientID, clientSecret, rawCode, redirectURI, 
 	familyID := "fam_" + randomHex(12)
 	ac.IssuedFamilyID = familyID
 	resp, err := s.issueTokensLocked(client, familyID, ac.Issuer, ac.Resource, ac.Scope, ac.Subject, snap)
-	s.mu.Unlock()
 	if err != nil {
+		ac.Used = false
+		ac.IssuedFamilyID = ""
+		s.mu.Unlock()
 		return TokenResponse{}, &OAuthError{Status: 500, Code: "server_error", Description: "Failed to issue tokens"}
 	}
+	s.mu.Unlock()
 	s.recordAudit("oauth_token_issued", 200, client.ClientName)
 	s.notify()
 	return resp, nil
@@ -185,16 +194,27 @@ func (s *Server) ExchangeRefreshToken(clientID, clientSecret, rawRefresh, resour
 		return TokenResponse{}, &OAuthError{Status: 400, Code: "invalid_target", Description: "resource mismatch"}
 	}
 
+	prevUsedAt := sess.UsedAt
 	sess.Used = true
 	sess.UsedAt = time.Now().Unix()
+	addedRevokedJTI := false
 	if sess.ActiveAccessJTI != "" {
-		s.revokedJTIs[sess.ActiveAccessJTI] = sess.AccessExpiresAt
+		if _, already := s.revokedJTIs[sess.ActiveAccessJTI]; !already {
+			s.revokedJTIs[sess.ActiveAccessJTI] = sess.AccessExpiresAt
+			addedRevokedJTI = true
+		}
 	}
 	resp, err := s.issueTokensLocked(client, sess.FamilyID, sess.Issuer, sess.Resource, sess.Scope, sess.Subject, snap)
-	s.mu.Unlock()
 	if err != nil {
+		sess.Used = false
+		sess.UsedAt = prevUsedAt
+		if addedRevokedJTI {
+			delete(s.revokedJTIs, sess.ActiveAccessJTI)
+		}
+		s.mu.Unlock()
 		return TokenResponse{}, &OAuthError{Status: 500, Code: "server_error", Description: "Failed to rotate tokens"}
 	}
+	s.mu.Unlock()
 	s.recordAudit("oauth_token_refreshed", 200, client.ClientName)
 	s.notify()
 	return resp, nil

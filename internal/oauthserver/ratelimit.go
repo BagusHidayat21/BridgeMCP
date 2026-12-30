@@ -3,6 +3,7 @@ package oauthserver
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -76,20 +77,33 @@ func pruneTimes(times []time.Time, cutoff time.Time) []time.Time {
 	return out
 }
 
-// ClientIP extracts the caller IP, favoring CF-Connecting-IP when behind Cloudflare.
+func isTrustedProxyHost(host string) bool {
+	addr, err := netip.ParseAddr(strings.TrimSpace(host))
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	return addr.IsLoopback() || addr.IsPrivate()
+}
+
+// ClientIP extracts the caller IP, trusting CF-Connecting-IP only when the direct
+// peer is a local loopback or private-network proxy (e.g. cloudflared).
 func ClientIP(r *http.Request) string {
-	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		first := strings.TrimSpace(strings.Split(cf, ",")[0])
-		if first != "" {
-			return first
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if isTrustedProxyHost(host) {
+		if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
+			first, _, _ := strings.Cut(cf, ",")
+			first = strings.TrimSpace(first)
+			if _, parseErr := netip.ParseAddr(first); parseErr == nil {
+				return first
+			}
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil && host != "" {
+	if host != "" {
 		return host
-	}
-	if r.RemoteAddr != "" {
-		return r.RemoteAddr
 	}
 	return "unknown"
 }

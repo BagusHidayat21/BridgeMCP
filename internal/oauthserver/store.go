@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -118,6 +119,7 @@ func (s *Server) loadState() {
 	}
 	var st persistedState
 	if err := json.Unmarshal(raw, &st); err != nil {
+		slog.Warn("failed to parse persisted oauth state", "path", s.statePath, "error", err)
 		return
 	}
 	s.mu.Lock()
